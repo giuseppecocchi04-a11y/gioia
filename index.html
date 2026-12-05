@@ -22,7 +22,6 @@
             align-items: center;
         }
 
-        /* Schermata iniziale */
         #overlay {
             position: fixed;
             inset: 0;
@@ -45,10 +44,17 @@
             cursor: pointer;
             letter-spacing: 1px;
             box-shadow: 0 0 20px rgba(255, 182, 193, 0.35);
+            transition: all 0.3s ease;
             -webkit-tap-highlight-color: transparent;
         }
 
-        #start-btn:active, #start-btn:hover {
+        #start-btn:disabled {
+            opacity: 0.5;
+            cursor: wait;
+        }
+
+        #start-btn:not(:disabled):active,
+        #start-btn:not(:disabled):hover {
             background: #ffb6c1;
             color: #000000;
         }
@@ -59,21 +65,22 @@
             inset: 0;
             width: 100%;
             height: 100%;
+            background-color: #000000;
             z-index: 1;
         }
 
-        /* Player YouTube invisibile ma attivo */
+        /* Player YouTube dentro lo schermo ma coperto dal canvas nero per non far bloccare l'audio ai telefoni */
         #player-container {
             position: fixed;
-            top: -100px;
-            left: -100px;
-            width: 10px;
-            height: 10px;
-            opacity: 0.01;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 250px;
+            height: 250px;
+            z-index: 0;
             pointer-events: none;
         }
 
-        /* Schermata finale */
         #end-screen {
             position: fixed;
             inset: 0;
@@ -90,7 +97,7 @@
 <body>
 
     <div id="overlay">
-        <button id="start-btn">Apri per Gioia ♡</button>
+        <button id="start-btn" disabled>Caricamento ♡...</button>
     </div>
 
     <div id="player-container">
@@ -109,10 +116,16 @@
         const VIDEO_ID = "byxFUKxhT3s";
         const DURATA_TOTALE_MS = 185 * 1000;
 
+        const canvas = document.getElementById('heartCanvas');
+        const ctx = canvas.getContext('2d');
+        const overlay = document.getElementById('overlay');
+        const startBtn = document.getElementById('start-btn');
+        const endScreen = document.getElementById('end-screen');
+
         function onYouTubeIframeAPIReady() {
             player = new YT.Player('youtube-player', {
-                height: '10',
-                width: '10',
+                height: '250',
+                width: '250',
                 videoId: VIDEO_ID,
                 playerVars: {
                     'autoplay': 0,
@@ -121,16 +134,22 @@
                     'playsinline': 1
                 },
                 events: {
-                    'onReady': () => { playerReady = true; }
+                    'onReady': () => {
+                        playerReady = true;
+                        startBtn.disabled = false;
+                        startBtn.textContent = "Apri per Gioia ♡";
+                    }
                 }
             });
         }
 
-        const canvas = document.getElementById('heartCanvas');
-        const ctx = canvas.getContext('2d');
-        const overlay = document.getElementById('overlay');
-        const startBtn = document.getElementById('start-btn');
-        const endScreen = document.getElementById('end-screen');
+        // Fallback nel caso l'API YouTube impieghi più di 3 secondi a rispondere
+        setTimeout(() => {
+            if (!playerReady) {
+                startBtn.disabled = false;
+                startBtn.textContent = "Apri per Gioia ♡";
+            }
+        }, 3000);
 
         function impostaDimensioniCanvas() {
             const dpr = window.devicePixelRatio || 1;
@@ -147,89 +166,29 @@
             if (animazioneAvviata) return;
             animazioneAvviata = true;
 
-            // Ricalcola le dimensioni esatte al momento dell'avvio
             impostaDimensioniCanvas();
 
             const w = window.innerWidth;
             const h = window.innerHeight;
             const centerX = w / 2;
             const centerY = h / 2;
-
-            // Adatta il cuore a qualsiasi schermo (PC e smartphone) senza sbordare
             const baseScale = Math.min(w, h) / 1350;
 
             let scale = 11;
             let i = 0;
             const maxScale = 40;
-            const steps = 40; // 40 scritte per giro: pulito e leggibile anche su telefono
-            const intervalloMs = 158; // Sincronizzato sui 3:05 della canzone
+            const steps = 120;
+            const intervalloMs = 53;
 
             function drawStep() {
                 if (scale >= maxScale) return;
 
                 const fontSize = Math.max(7, Math.round(10 * baseScale));
-                ctx.fillStyle = "#ffb6c1";
-                ctx.font = `${fontSize}px Arial`;
-                ctx.textAlign = "center";
-                ctx.textBaseline = "middle";
-
                 const t = i * (Math.PI * 2) / steps;
+
                 const x = 16 * Math.pow(Math.sin(t), 3);
                 const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
 
-                const drawX = centerX + (x * scale * baseScale);
-                const drawY = centerY + (y * scale * baseScale);
-
-                ctx.fillText("I love Gioia ♡", drawX, drawY);
-
-                i++;
-                if (i >= steps) {
-                    i = 0;
-                    scale++;
-                }
-
-                setTimeout(drawStep, intervalloMs);
-            }
-
-            drawStep();
-        }
-
-        startBtn.addEventListener('click', () => {
-            // Attiva fullscreen solo su desktop (su mobile blocca o cancella il canvas)
-            const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-            if (!isMobile) {
-                const elem = document.documentElement;
-                if (elem.requestFullscreen) {
-                    elem.requestFullscreen().catch(() => {});
-                } else if (elem.webkitRequestFullscreen) {
-                    elem.webkitRequestFullscreen();
-                }
-            }
-
-            // Avvia la musica
-            if (playerReady && player) {
-                player.setVolume(100);
-                player.playVideo();
-            }
-
-            // Nasconde overlay e fa partire subito il cuore
-            overlay.style.opacity = '0';
-            setTimeout(() => {
-                overlay.style.display = 'none';
-                avviaAnimazione();
-            }, 400);
-
-            // Chiusura finale dopo 3:05 minuti
-            setTimeout(() => {
-                if (playerReady && player) {
-                    player.stopVideo();
-                }
-                if (document.fullscreenElement) {
-                    document.exitFullscreen().catch(() => {});
-                }
-                endScreen.style.display = 'flex';
-            }, DURATA_TOTALE_MS);
-        });
-    </script>
-</body>
-</html>
+                // Inclinazione lungo la curva del cuore
+                const dx = 48 * Math.pow(Math.sin(t), 2) * Math.cos(t);
+                const dy = -(-13 * Math.sin(t) + 10 * Math.sin(2 * t) +
