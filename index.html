@@ -161,30 +161,19 @@
             function drawStep() {
                 if (scale >= maxScale) return;
 
-                const fontSize = Math.max(7, Math.round(10 * baseScale));
+                const fontSize = Math.max(8, Math.round(12 * baseScale));
                 const t = i * (Math.PI * 2) / steps;
-
                 const x = 16 * Math.pow(Math.sin(t), 3);
                 const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
-
-                const dx = 48 * Math.pow(Math.sin(t), 2) * Math.cos(t);
-                const dy = -(-13 * Math.sin(t) + 10 * Math.sin(2 * t) + 6 * Math.sin(3 * t) + 4 * Math.sin(4 * t));
-                let angle = Math.atan2(dy, dx);
-                if (angle > Math.PI / 2) angle -= Math.PI;
-                if (angle < -Math.PI / 2) angle += Math.PI;
 
                 const drawX = centerX + (x * scale * baseScale);
                 const drawY = centerY + (y * scale * baseScale);
 
-                ctx.save();
-                ctx.translate(drawX, drawY);
-                ctx.rotate(angle);
                 ctx.fillStyle = "#ffb6c1";
-                ctx.font = `${fontSize}px Arial`;
+                ctx.font = `normal ${fontSize}px Arial`;
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
-                ctx.fillText("I love Gioia ♡", 0, 0);
-                ctx.restore();
+                ctx.fillText("I love Gioia ♡", drawX, drawY);
 
                 i++;
                 if (i >= steps) {
