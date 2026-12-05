@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Per Gioia ♡</title>
     <style>
         * {
@@ -22,7 +22,7 @@
             align-items: center;
         }
 
-        /* Schermata iniziale per sbloccare audio e fullscreen */
+        /* Schermata iniziale */
         #overlay {
             position: fixed;
             inset: 0;
@@ -32,45 +32,48 @@
             justify-content: center;
             align-items: center;
             z-index: 10;
-            transition: opacity 0.8s ease;
+            transition: opacity 0.6s ease;
         }
 
         #start-btn {
             background: transparent;
             color: #ffb6c1;
             border: 2px solid #ffb6c1;
-            padding: 16px 36px;
+            padding: 18px 38px;
             font-size: 20px;
             border-radius: 50px;
             cursor: pointer;
             letter-spacing: 1px;
-            box-shadow: 0 0 20px rgba(255, 182, 193, 0.3);
-            transition: all 0.3s ease;
+            box-shadow: 0 0 20px rgba(255, 182, 193, 0.35);
+            -webkit-tap-highlight-color: transparent;
         }
 
-        #start-btn:hover {
+        #start-btn:active, #start-btn:hover {
             background: #ffb6c1;
             color: #000000;
-            box-shadow: 0 0 35px rgba(255, 182, 193, 0.7);
-            transform: scale(1.05);
         }
 
         canvas {
             display: block;
-            width: 100vw;
-            height: 100vh;
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
         }
 
-        /* Player YouTube nascosto ma attivo per l'audio */
+        /* Player YouTube invisibile ma attivo */
         #player-container {
             position: fixed;
-            width: 1px;
-            height: 1px;
-            opacity: 0;
+            top: -100px;
+            left: -100px;
+            width: 10px;
+            height: 10px;
+            opacity: 0.01;
             pointer-events: none;
         }
 
-        /* Schermata finale dopo 188 secondi */
+        /* Schermata finale */
         #end-screen {
             position: fixed;
             inset: 0;
@@ -79,7 +82,7 @@
             justify-content: center;
             align-items: center;
             color: #ffb6c1;
-            font-size: 24px;
+            font-size: 32px;
             z-index: 20;
         }
     </style>
@@ -98,19 +101,18 @@
 
     <div id="end-screen">♡</div>
 
-    <!-- API ufficiale di YouTube -->
     <script src="https://www.youtube.com/iframe_api"></script>
     <script>
         let player;
         let playerReady = false;
-        const VIDEO_ID = "byxFUKxhT3s"; // La tua canzone
-        const DURATA_TOTALE_MS = 185 * 1000; // MODIFICA 1: 3 minuti e 05 secondi (185s)
+        let animazioneAvviata = false;
+        const VIDEO_ID = "byxFUKxhT3s";
+        const DURATA_TOTALE_MS = 185 * 1000;
 
-        // Inizializza il player YouTube in background
         function onYouTubeIframeAPIReady() {
             player = new YT.Player('youtube-player', {
-                height: '1',
-                width: '1',
+                height: '10',
+                width: '10',
                 videoId: VIDEO_ID,
                 playerVars: {
                     'autoplay': 0,
@@ -130,86 +132,94 @@
         const startBtn = document.getElementById('start-btn');
         const endScreen = document.getElementById('end-screen');
 
-        function resizeCanvas() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
+        function impostaDimensioniCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            canvas.width = w * dpr;
+            canvas.height = h * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
-        window.addEventListener('resize', resizeCanvas);
-        resizeCanvas();
+
+        impostaDimensioniCanvas();
 
         function avviaAnimazione() {
-            const centerX = canvas.width / 2;
-            const centerY = canvas.height / 2;
+            if (animazioneAvviata) return;
+            animazioneAvviata = true;
 
-            // Adatta la scala automaticamente alle dimensioni dello schermo
-            const baseScale = Math.min(canvas.width, canvas.height) / 1350;
+            // Ricalcola le dimensioni esatte al momento dell'avvio
+            impostaDimensioniCanvas();
 
-            ctx.fillStyle = "#ffb6c1";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const centerX = w / 2;
+            const centerY = h / 2;
+
+            // Adatta il cuore a qualsiasi schermo (PC e smartphone) senza sbordare
+            const baseScale = Math.min(w, h) / 1350;
 
             let scale = 11;
             let i = 0;
             const maxScale = 40;
-            const steps = 120;
-
-            const DURATA_TOTALE_MS = 185 * 1000; // MODIFICA 1: 3 minuti e 05 secondi (185s)
+            const steps = 40; // 40 scritte per giro: pulito e leggibile anche su telefono
+            const intervalloMs = 158; // Sincronizzato sui 3:05 della canzone
 
             function drawStep() {
                 if (scale >= maxScale) return;
 
-                const fontSize = Math.max(8, Math.round(10 * baseScale));
+                const fontSize = Math.max(7, Math.round(10 * baseScale));
+                ctx.fillStyle = "#ffb6c1";
                 ctx.font = `${fontSize}px Arial`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
 
-                for (let k = 0; k < puntiPerFrame; k++) {
-                    if (scale >= maxScale) break;
+                const t = i * (Math.PI * 2) / steps;
+                const x = 16 * Math.pow(Math.sin(t), 3);
+                const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
 
-                    const t = i * (Math.PI * 2) / steps;
-                    const x = 16 * Math.pow(Math.sin(t), 3);
-                    // Segno meno su Y perché nel canvas web l'asse Y scende verso il basso
-                    const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+                const drawX = centerX + (x * scale * baseScale);
+                const drawY = centerY + (y * scale * baseScale);
 
-                    const drawX = centerX + (x * scale * baseScale);
-                    const drawY = centerY + (y * scale * baseScale);
+                ctx.fillText("I love Gioia ♡", drawX, drawY);
 
-                    ctx.fillText("I love Gioia ♡", drawX, drawY);
-
-                    i++;
-                    if (i >= steps) {
-                        i = 0;
-                        scale++;
-                    }
+                i++;
+                if (i >= steps) {
+                    i = 0;
+                    scale++;
                 }
 
-                requestAnimationFrame(drawStep);
+                setTimeout(drawStep, intervalloMs);
             }
 
-            requestAnimationFrame(drawStep);
+            drawStep();
         }
 
         startBtn.addEventListener('click', () => {
-            // 1. Attiva lo schermo intero
-            const elem = document.documentElement;
-            if (elem.requestFullscreen) {
-                elem.requestFullscreen().catch(() => {});
-            } else if (elem.webkitRequestFullscreen) {
-                elem.webkitRequestFullscreen();
+            // Attiva fullscreen solo su desktop (su mobile blocca o cancella il canvas)
+            const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+            if (!isMobile) {
+                const elem = document.documentElement;
+                if (elem.requestFullscreen) {
+                    elem.requestFullscreen().catch(() => {});
+                } else if (elem.webkitRequestFullscreen) {
+                    elem.webkitRequestFullscreen();
+                }
             }
 
-            // 2. Avvia la musica su YouTube
+            // Avvia la musica
             if (playerReady && player) {
                 player.setVolume(100);
                 player.playVideo();
             }
 
-            // 3. Nasconde il pulsante iniziale e avvia il cuore
+            // Nasconde overlay e fa partire subito il cuore
             overlay.style.opacity = '0';
             setTimeout(() => {
                 overlay.style.display = 'none';
                 avviaAnimazione();
-            }, 600);
+            }, 400);
 
-            // 4. Dopo 188 secondi ferma musica e mostra schermata finale
+            // Chiusura finale dopo 3:05 minuti
             setTimeout(() => {
                 if (playerReady && player) {
                     player.stopVideo();
