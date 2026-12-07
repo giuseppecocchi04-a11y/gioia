@@ -138,18 +138,21 @@
         const DURATA_TOTALE_MS = 185 * 1000; // 3:05 minuti (185s)
         const INIZIO_FINALE_MS = 175 * 1000; // 10 secondi prima della fine (175s)
 
-        const nomiFoto = ["foto.jpg", "Foto.jpg", "foto.jpeg", "foto.png"];
-        let idxFoto = 0;
+        const TOTALE_FOTO = 14;
+        const listaFoto = [];
         let fotoPronta = false;
-        const imgFoto = new Image();
+        let idxFotoCorrente = 0;
+        let idxFotoPrecedente = -1;
+        let alphaTransizioneFoto = 1;
 
-        function caricaFoto() {
-            if (idxFoto >= nomiFoto.length) return;
-            imgFoto.src = nomiFoto[idxFoto] + "?v=" + Date.now();
+        for (let i = 1; i <= TOTALE_FOTO; i++) {
+            const img = new Image();
+            img.src = "foto/" + i + ".jpg?v=" + Date.now();
+            if (i === 1) {
+                img.onload = () => { fotoPronta = true; };
+            }
+            listaFoto.push(img);
         }
-        imgFoto.onload = () => { fotoPronta = true; };
-        imgFoto.onerror = () => { idxFoto++; caricaFoto(); };
-        caricaFoto();
 
         function onYouTubeIframeAPIReady() {
             player = new YT.Player('youtube-player', {
@@ -244,7 +247,9 @@
 
             pCtx.clearRect(0, 0, w, h);
 
-            if (fotoPronta && imgFoto.naturalWidth > 0) {
+            function disegnaImmagineNelCuore(img, opacita) {
+                if (!img || !img.complete || img.naturalWidth === 0 || opacita <= 0) return;
+
                 pCtx.save();
                 pCtx.beginPath();
                 for (let k = 0; k <= 200; k++) {
@@ -256,7 +261,7 @@
                 pCtx.closePath();
                 pCtx.clip();
 
-                const imgRatio = imgFoto.naturalWidth / imgFoto.naturalHeight;
+                const imgRatio = img.naturalWidth / img.naturalHeight;
                 let drawW, drawH;
                 if (imgRatio > 1) {
                     drawH = boxSize;
@@ -266,9 +271,9 @@
                     drawH = boxSize / imgRatio;
                 }
 
-                pCtx.globalAlpha = Math.min(1, alpha);
+                pCtx.globalAlpha = Math.min(1, opacita);
                 pCtx.drawImage(
-                    imgFoto,
+                    img,
                     cx - drawW / 2,
                     cy - drawH / 2 + (heartScale * 1.5),
                     drawW,
@@ -276,6 +281,11 @@
                 );
                 pCtx.restore();
             }
+
+            if (idxFotoPrecedente >= 0 && alphaTransizioneFoto < 1) {
+                disegnaImmagineNelCuore(listaFoto[idxFotoPrecedente], alpha);
+            }
+            disegnaImmagineNelCuore(listaFoto[idxFotoCorrente], alpha * alphaTransizioneFoto);
 
             pCtx.save();
             pCtx.beginPath();
@@ -334,219 +344,36 @@
             tracciaCornice();
         }
 
-        function rivelaFotoDentroCuore() {
-            if (!fotoPronta || imgFoto.naturalWidth === 0) {
-                fotoCompleta = true;
-                avviaPennaCuori();
-                return;
-            }
+        function avviaRotazioneFoto() {
+            const intervalloCambioMs = 12000; // 12 secondi esatti per ogni foto (14 x 12s = 168s)
 
-            let alphaFoto = 0;
-
-            function fadeStep() {
-                if (alphaFoto >= 1) {
-                    fotoCompleta = true;
-                    disegnaFotoConBordo(1);
-                    avviaPennaCuori();
+            const timerFoto = setInterval(() => {
+                if (finaleAvviato || idxFotoCorrente >= TOTALE_FOTO - 1) {
+                    clearInterval(timerFoto);
                     return;
                 }
 
-                alphaFoto += 0.015;
-                disegnaFotoConBordo(alphaFoto);
-                requestAnimationFrame(fadeStep);
-            }
+                idxFotoPrecedente = idxFotoCorrente;
+                idxFotoCorrente++;
+                alphaTransizioneFoto = 0;
 
-            fadeStep();
-        }
-
-        function disegnaSingolaScritta(item) {
-            const { cx, cy, heartScale } = getMetriche();
-            const scaleAttuale = heartScale * item.relScale;
-            const fontSize = Math.max(9.5, Math.min(13, heartScale * 0.54));
-            const pos = puntoCuore(item.t, cx, cy, scaleAttuale);
-
-            const dx = 48 * Math.pow(Math.sin(item.t), 2) * Math.cos(item.t);
-            const dy = -(-13 * Math.sin(item.t) + 10 * Math.sin(2 * item.t) + 6 * Math.sin(3 * item.t) + 4 * Math.sin(4 * item.t));
-            let angle = Math.atan2(dy, dx);
-            if (angle > Math.PI / 2) angle -= Math.PI;
-            if (angle < -Math.PI / 2) angle += Math.PI;
-
-            tCtx.save();
-            tCtx.translate(pos.x, pos.y);
-            tCtx.rotate(angle);
-            tCtx.fillStyle = "rgba(255, 195, 205, 0.85)";
-            tCtx.font = `italic 500 ${fontSize.toFixed(1)}px 'Georgia', serif`;
-            tCtx.textAlign = "center";
-            tCtx.textBaseline = "middle";
-            tCtx.fillText("I love Gioia ♡", 0, 0);
-            tCtx.restore();
-        }
-
-        function ridisegnaScritte() {
-            const { w, h } = getMetriche();
-            tCtx.clearRect(0, 0, w, h);
-            for (let i = 0; i < scritteDisegnate.length; i++) {
-                disegnaSingolaScritta(scritteDisegnate[i]);
-            }
-        }
-
-        // ATTO 2: Scritte nitide e identiche su ogni dimensione di schermo
-        function avviaPennaCuori() {
-            const maxRelScale = 2.9;
-            const passoRelAnello = 0.065;
-
-            const anelli = [];
-            for (let relS = 1.07; relS <= maxRelScale; relS += passoRelAnello) {
-                const perimetroRel = relS * 96;
-                const numScritte = Math.max(55, Math.floor(perimetroRel / 1.35));
-                anelli.push({ relScale: relS, numScritte: numScritte });
-            }
-
-            const msPerScritta = 38;
-            let idxAnello = 0;
-            let idxPunto = 0;
-            let ultimoTempo = performance.now();
-
-            function disegnaConPenna(ora) {
-                if (idxAnello >= anelli.length) return;
-
-                const trascorso = ora - ultimoTempo;
-                const passiDaFare = Math.floor(trascorso / msPerScritta);
-
-                if (passiDaFare > 0) {
-                    ultimoTempo = ora - (trascorso % msPerScritta);
-
-                    for (let p = 0; p < passiDaFare; p++) {
-                        if (idxAnello >= anelli.length) break;
-
-                        const anello = anelli[idxAnello];
-                        const t = (idxPunto / anello.numScritte) * Math.PI * 2;
-                        const item = {
-                            relScale: anello.relScale,
-                            t: t
-                        };
-
-                        scritteDisegnate.push(item);
-                        disegnaSingolaScritta(item);
-
-                        idxPunto++;
-                        if (idxPunto >= anello.numScritte) {
-                            idxPunto = 0;
-                            idxAnello++;
-                        }
+                function crossFade() {
+                    if (alphaTransizioneFoto >= 1) {
+                        alphaTransizioneFoto = 1;
+                        idxFotoPrecedente = -1;
+                        disegnaFotoConBordo(1);
+                        return;
                     }
+                    alphaTransizioneFoto += 0.016;
+                    disegnaFotoConBordo(1);
+                    requestAnimationFrame(crossFade);
                 }
 
-                if (idxAnello < anelli.length) {
-                    requestAnimationFrame(disegnaConPenna);
-                }
-            }
-
-            requestAnimationFrame(disegnaConPenna);
+                crossFade();
+            }, intervalloCambioMs);
         }
 
-        // ATTO 3 (Ultimi 10 secondi): Scritta corsiva unita tracciata con effetto penna DENTRO il cuore
-        function disegnaScrittaFinaleConPenna(progresso) {
-            const { w, h, cx, cy, heartScale } = getMetriche();
-            fCtx.clearRect(0, 0, w, h);
+        function rivelaFotoDentroCuore() {
+            avviaRotazioneFoto();
 
-            const testo = "I love you, Gioia ♡";
-            // La larghezza interna utile del cuore all'altezza centrale è circa heartScale * 24
-            const larghezzaMaxInterna = heartScale * 22.5;
-            let fontSize = Math.round(heartScale * 3.1);
-
-            fCtx.save();
-            fCtx.font = `italic ${fontSize}px 'Great Vibes', 'Georgia', cursive`;
-            const larghezzaMisurata = fCtx.measureText(testo).width;
-            if (larghezzaMisurata > larghezzaMaxInterna) {
-                fontSize = Math.floor(fontSize * (larghezzaMaxInterna / larghezzaMisurata));
-            }
-            fCtx.font = `italic ${fontSize}px 'Great Vibes', 'Georgia', cursive`;
-
-            const larghezzaReale = fCtx.measureText(testo).width;
-            const posX = cx;
-            const posY = cy + (heartScale * 1.4); // Centrata nella parte più ampia del cuore
-
-            // Maschera progressiva da sinistra a destra che simula la penna che scrive in corsivo continuo
-            const xInizio = posX - (larghezzaReale / 2) - 10;
-            const larghezzaSvelata = (larghezzaReale + 20) * Math.min(1, progresso);
-
-            fCtx.beginPath();
-            fCtx.rect(xInizio, posY - fontSize * 1.5, larghezzaSvelata, fontSize * 3);
-            fCtx.clip();
-
-            fCtx.fillStyle = "#ffb6c1";
-            fCtx.textAlign = "center";
-            fCtx.textBaseline = "middle";
-            fCtx.shadowColor = "rgba(0, 0, 0, 0.9)";
-            fCtx.shadowBlur = 14;
-            fCtx.fillText(testo, posX, posY);
-
-            // Seconda passata leggera per bagliore rosa morbido
-            fCtx.shadowColor = "rgba(255, 182, 193, 0.85)";
-            fCtx.shadowBlur = 18;
-            fCtx.fillText(testo, posX, posY);
-            fCtx.restore();
-        }
-
-        function avviaScritturaFinalePenna() {
-            finaleAvviato = true;
-            const durataScritturaMs = 4500; // 4,5 secondi di tratto fluido della penna
-            const inizio = performance.now();
-
-            function stepPenna(ora) {
-                const trascorso = ora - inizio;
-                progressoPennaFinale = Math.min(1, trascorso / durataScritturaMs);
-                disegnaScrittaFinaleConPenna(progressoPennaFinale);
-
-                if (progressoPennaFinale < 1) {
-                    requestAnimationFrame(stepPenna);
-                }
-            }
-
-            requestAnimationFrame(stepPenna);
-        }
-
-        // AVVIO ISTANTANEO AL CLIC
-        startBtn.addEventListener('click', () => {
-            if (playerReady && player) {
-                player.setVolume(100);
-                player.playVideo();
-            }
-
-            const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-            if (!isMobile) {
-                const elem = document.documentElement;
-                if (elem.requestFullscreen) {
-                    elem.requestFullscreen().catch(() => {});
-                } else if (elem.webkitRequestFullscreen) {
-                    elem.webkitRequestFullscreen();
-                }
-            }
-
-            overlay.style.opacity = '0';
-            setTimeout(() => {
-                overlay.style.display = 'none';
-            }, 400);
-            avviaAnimazione();
-
-            // A 10 secondi dalla fine (175s): sfoca leggermente tutto e parte la penna dentro il cuore
-            setTimeout(() => {
-                textCanvas.classList.add('sfocato-finale');
-                photoCanvas.classList.add('sfocato-finale');
-                setTimeout(avviaScritturaFinalePenna, 1200);
-            }, INIZIO_FINALE_MS);
-
-            setTimeout(() => {
-                if (playerReady && player) {
-                    player.stopVideo();
-                }
-                if (document.fullscreenElement) {
-                    document.exitFullscreen().catch(() => {});
-                }
-                endScreen.style.display = 'flex';
-            }, DURATA_TOTALE_MS);
-        });
-    </script>
-</body>
-</html>
+            const primaImg = listaFoto[0];
