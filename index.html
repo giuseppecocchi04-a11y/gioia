@@ -72,16 +72,16 @@
 
         #final-caption {
             position: fixed;
-            bottom: 8%;
+            top: 50%;
             left: 50%;
-            transform: translateX(-50%);
+            transform: translate(-50%, -50%);
             width: 90%;
             text-align: center;
             color: #ffb6c1;
-            font-size: clamp(22px, 4.5vw, 38px);
+            font-size: clamp(28px, 6vw, 48px);
             font-style: italic;
             letter-spacing: 2px;
-            text-shadow: 0 0 18px rgba(255, 182, 193, 0.45);
+            text-shadow: 0 0 22px rgba(255, 182, 193, 0.6);
             opacity: 0;
             transition: opacity 2.5s ease;
             z-index: 5;
@@ -201,55 +201,55 @@
             };
         }
 
-        // ATTO 2: Cornice fine a cuore + foto vera + scritta finale
-        function avviaScenaFoto() {
-            heartCanvas.style.opacity = '0';
+        // ATTO 1: Parte subito tracciando la cornice a cuore e rivelando la foto
+        function avviaAnimazione() {
+            if (animazioneAvviata) return;
+            animazioneAvviata = true;
 
-            setTimeout(() => {
-                photoCanvas.style.opacity = '1';
+            impostaDimensioniCanvas();
+            photoCanvas.style.opacity = '1';
 
-                const w = window.innerWidth;
-                const h = window.innerHeight;
-                const cx = w / 2;
-                const cy = h * 0.43;
-                const heartScale = Math.min(w, h) / 42;
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const cx = w / 2;
+            const cy = h * 0.47;
+            const heartScale = Math.min(w, h) / 44;
 
-                const totalSteps = 260;
-                let step = 0;
+            const totalSteps = 260;
+            let step = 0;
 
-                function tracciaCornice() {
-                    if (step <= totalSteps) {
-                        const t1 = (step / totalSteps) * Math.PI * 2;
-                        const t2 = ((step + 1) / totalSteps) * Math.PI * 2;
-                        const p1 = puntoCuore(t1, cx, cy, heartScale);
-                        const p2 = puntoCuore(t2, cx, cy, heartScale);
+            function tracciaCornice() {
+                if (step <= totalSteps) {
+                    const t1 = (step / totalSteps) * Math.PI * 2;
+                    const t2 = ((step + 1) / totalSteps) * Math.PI * 2;
+                    const p1 = puntoCuore(t1, cx, cy, heartScale);
+                    const p2 = puntoCuore(t2, cx, cy, heartScale);
 
-                        pCtx.save();
-                        pCtx.beginPath();
-                        pCtx.moveTo(p1.x, p1.y);
-                        pCtx.lineTo(p2.x, p2.y);
-                        pCtx.strokeStyle = "#ffb6c1";
-                        pCtx.lineWidth = 2;
-                        pCtx.lineCap = "round";
-                        pCtx.shadowColor = "#ffb6c1";
-                        pCtx.shadowBlur = 10;
-                        pCtx.stroke();
-                        pCtx.restore();
+                    pCtx.save();
+                    pCtx.beginPath();
+                    pCtx.moveTo(p1.x, p1.y);
+                    pCtx.lineTo(p2.x, p2.y);
+                    pCtx.strokeStyle = "#ffb6c1";
+                    pCtx.lineWidth = 2;
+                    pCtx.lineCap = "round";
+                    pCtx.shadowColor = "#ffb6c1";
+                    pCtx.shadowBlur = 10;
+                    pCtx.stroke();
+                    pCtx.restore();
 
-                        step++;
-                        setTimeout(tracciaCornice, 45);
-                    } else {
-                        rivelaFotoDentroCuore(cx, cy, heartScale);
-                    }
+                    step++;
+                    setTimeout(tracciaCornice, 45);
+                } else {
+                    rivelaFotoDentroCuore(cx, cy, heartScale);
                 }
+            }
 
-                tracciaCornice();
-            }, 1500);
+            tracciaCornice();
         }
 
         function rivelaFotoDentroCuore(cx, cy, heartScale) {
             if (!fotoPronta || imgFoto.naturalWidth === 0) {
-                finalCaption.style.opacity = '1';
+                avviaCorniceScritte(cx, cy, heartScale);
                 return;
             }
 
@@ -258,7 +258,7 @@
 
             function fadeStep() {
                 if (alphaFoto >= 1) {
-                    finalCaption.style.opacity = '1';
+                    avviaCorniceScritte(cx, cy, heartScale);
                     return;
                 }
 
@@ -298,7 +298,6 @@
                 );
                 pCtx.restore();
 
-                // Bordo sottile luminoso sopra la foto
                 pCtx.save();
                 pCtx.beginPath();
                 for (let k = 0; k <= 200; k++) {
@@ -321,62 +320,58 @@
             fadeStep();
         }
 
-        // ATTO 1: Versione fine e ariosa (solo 6 anelli distanziati con 28 scritte leggibili per giro)
-        function avviaAnimazione() {
-            if (animazioneAvviata) return;
-            animazioneAvviata = true;
-
-            impostaDimensioniCanvas();
-
+        // ATTO 2: Le scritte "I love Gioia ♡" incorniciano il cuore seguendone la curva
+        function avviaCorniceScritte(cx, cy, heartScale) {
             const w = window.innerWidth;
             const h = window.innerHeight;
-            const centerX = w / 2;
-            const centerY = h * 0.47;
-            const baseScale = Math.min(w, h) / 1550;
+            const outerScale = heartScale * 1.16;
+            const fontSize = Math.max(11, Math.round(Math.min(w, h) / 48));
+            const numScritte = 22;
+            let k = 0;
 
-            // Solo 6 onde concentriche ben distanziate (molto più fine, zero sovrapposizioni)
-            const livelliScala = [12, 17.5, 23, 28.5, 34, 39.5];
-            let idxScala = 0;
-            let i = 0;
-            const steps = 28; // 28 scritte nitide per anello anziché 120 impastate
-            const intervalloMs = 680; // Ritmo lento e ipnotico (~115 secondi totali)
+            function scriviProssima() {
+                if (k >= numScritte) {
+                    setTimeout(() => {
+                        photoCanvas.style.transition = "opacity 3.5s ease";
+                        heartCanvas.style.transition = "opacity 3.5s ease";
+                        photoCanvas.style.opacity = "0";
+                        heartCanvas.style.opacity = "0";
 
-            function drawStep() {
-                if (idxScala >= livelliScala.length) {
-                    avviaScenaFoto();
+                        setTimeout(() => {
+                            finalCaption.style.opacity = "1";
+                        }, 1800);
+                    }, 6000);
                     return;
                 }
 
-                const scale = livelliScala[idxScala];
-                const fontSize = Math.max(9, Math.round(13 * baseScale));
-                const t = i * (Math.PI * 2) / steps;
+                const t = (k / numScritte) * Math.PI * 2;
+                const pos = puntoCuore(t, cx, cy, outerScale);
 
-                const x = 16 * Math.pow(Math.sin(t), 3);
-                const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+                const dx = 48 * Math.pow(Math.sin(t), 2) * Math.cos(t);
+                const dy = -(-13 * Math.sin(t) + 10 * Math.sin(2 * t) + 6 * Math.sin(3 * t) + 4 * Math.sin(4 * t));
+                let angle = Math.atan2(dy, dx);
+                if (angle > Math.PI / 2) angle -= Math.PI;
+                if (angle < -Math.PI / 2) angle += Math.PI;
 
-                const drawX = centerX + (x * scale * baseScale);
-                const drawY = centerY + (y * scale * baseScale);
-
-                // Opacità crescente dall'anello interno a quello esterno per un effetto delicato
-                const alpha = 0.45 + (idxScala / livelliScala.length) * 0.55;
-                ctx.fillStyle = `rgba(255, 182, 193, ${alpha.toFixed(2)})`;
-                ctx.font = `300 ${fontSize}px 'Georgia', serif`;
+                ctx.save();
+                ctx.translate(pos.x, pos.y);
+                ctx.rotate(angle);
+                ctx.fillStyle = "#ffb6c1";
+                ctx.font = `italic ${fontSize}px 'Georgia', serif`;
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
-                ctx.fillText("I love Gioia ♡", drawX, drawY);
+                ctx.shadowColor = "rgba(255, 182, 193, 0.5)";
+                ctx.shadowBlur = 8;
+                ctx.fillText("I love Gioia ♡", 0, 0);
+                ctx.restore();
 
-                i++;
-                if (i >= steps) {
-                    i = 0;
-                    idxScala++;
-                }
-
-                setTimeout(drawStep, intervalloMs);
+                k++;
+                setTimeout(scriviProssima, 450);
             }
 
-            drawStep();
+            scriviProssima();
         }
-
+        
         startBtn.addEventListener('click', () => {
             const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
             if (!isMobile) {
