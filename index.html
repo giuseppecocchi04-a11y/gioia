@@ -138,18 +138,17 @@
         const DURATA_TOTALE_MS = 185 * 1000; // 3:05 minuti (185s)
         const INIZIO_FINALE_MS = 175 * 1000; // 10 secondi prima della fine (175s)
 
-        const nomiFoto = ["foto.jpg", "Foto.jpg", "foto.jpeg", "foto.png"];
-        let idxFoto = 0;
-        let fotoPronta = false;
-        const imgFoto = new Image();
+        const TOTALE_FOTO = 14;
+        const listaFoto = [];
+        let idxFotoCorrente = 0;
+        let idxFotoPrecedente = -1;
+        let alphaTransizioneFoto = 1;
 
-        function caricaFoto() {
-            if (idxFoto >= nomiFoto.length) return;
-            imgFoto.src = nomiFoto[idxFoto] + "?v=" + Date.now();
+        for (let i = 1; i <= TOTALE_FOTO; i++) {
+            const img = new Image();
+            img.src = "foto/" + i + ".jpg?v=" + Date.now();
+            listaFoto.push(img);
         }
-        imgFoto.onload = () => { fotoPronta = true; };
-        imgFoto.onerror = () => { idxFoto++; caricaFoto(); };
-        caricaFoto();
 
         function onYouTubeIframeAPIReady() {
             player = new YT.Player('youtube-player', {
@@ -237,14 +236,15 @@
                 y: cy + y * scale
             };
         }
-
         function disegnaFotoConBordo(alpha) {
             const { w, h, cx, cy, heartScale } = getMetriche();
             const boxSize = heartScale * 34;
 
             pCtx.clearRect(0, 0, w, h);
 
-            if (fotoPronta && imgFoto.naturalWidth > 0) {
+            function disegnaImmagineNelCuore(img, opacita) {
+                if (!img || !img.complete || img.naturalWidth === 0 || opacita <= 0) return;
+
                 pCtx.save();
                 pCtx.beginPath();
                 for (let k = 0; k <= 200; k++) {
@@ -256,7 +256,7 @@
                 pCtx.closePath();
                 pCtx.clip();
 
-                const imgRatio = imgFoto.naturalWidth / imgFoto.naturalHeight;
+                const imgRatio = img.naturalWidth / img.naturalHeight;
                 let drawW, drawH;
                 if (imgRatio > 1) {
                     drawH = boxSize;
@@ -266,9 +266,9 @@
                     drawH = boxSize / imgRatio;
                 }
 
-                pCtx.globalAlpha = Math.min(1, alpha);
+                pCtx.globalAlpha = Math.min(1, opacita);
                 pCtx.drawImage(
-                    imgFoto,
+                    img,
                     cx - drawW / 2,
                     cy - drawH / 2 + (heartScale * 1.5),
                     drawW,
@@ -276,6 +276,11 @@
                 );
                 pCtx.restore();
             }
+
+            if (idxFotoPrecedente >= 0 && alphaTransizioneFoto < 1) {
+                disegnaImmagineNelCuore(listaFoto[idxFotoPrecedente], alpha);
+            }
+            disegnaImmagineNelCuore(listaFoto[idxFotoCorrente], alpha * alphaTransizioneFoto);
 
             pCtx.save();
             pCtx.beginPath();
@@ -293,6 +298,7 @@
             pCtx.stroke();
             pCtx.restore();
         }
+        
 
         // ATTO 1: Cuore centrale con proporzioni fisse e foto
         function avviaAnimazione() {
@@ -334,12 +340,65 @@
             tracciaCornice();
         }
 
+        function avviaRotazioneFoto() {
+            const intervalloCambioMs = 12000;
+
+            const timerFoto = setInterval(() => {
+                if (finaleAvviato || idxFotoCorrente >= TOTALE_FOTO - 1) {
+                    clearInterval(timerFoto);
+                    return;
+                }
+
+                idxFotoPrecedente = idxFotoCorrente;
+                idxFotoCorrente++;
+                alphaTransizioneFoto = 0;
+
+                function crossFade() {
+                    if (alphaTransizioneFoto >= 1) {
+                        alphaTransizioneFoto = 1;
+                        idxFotoPrecedente = -1;
+                        disegnaFotoConBordo(1);
+                        return;
+                    }
+                    alphaTransizioneFoto += 0.016;
+                    disegnaFotoConBordo(1);
+                    requestAnimationFrame(crossFade);
+                }
+
+                crossFade();
+            }, intervalloCambioMs);
+        }
+        function avviaRotazioneFoto() {
+            const intervalloCambioMs = 12000;
+
+            const timerFoto = setInterval(() => {
+                if (finaleAvviato || idxFotoCorrente >= TOTALE_FOTO - 1) {
+                    clearInterval(timerFoto);
+                    return;
+                }
+
+                idxFotoPrecedente = idxFotoCorrente;
+                idxFotoCorrente++;
+                alphaTransizioneFoto = 0;
+
+                function crossFade() {
+                    if (alphaTransizioneFoto >= 1) {
+                        alphaTransizioneFoto = 1;
+                        idxFotoPrecedente = -1;
+                        disegnaFotoConBordo(1);
+                        return;
+                    }
+                    alphaTransizioneFoto += 0.016;
+                    disegnaFotoConBordo(1);
+                    requestAnimationFrame(crossFade);
+                }
+
+                crossFade();
+            }, intervalloCambioMs);
+        }
+
         function rivelaFotoDentroCuore() {
-            if (!fotoPronta || imgFoto.naturalWidth === 0) {
-                fotoCompleta = true;
-                avviaPennaCuori();
-                return;
-            }
+            avviaRotazioneFoto();
 
             let alphaFoto = 0;
 
@@ -351,13 +410,14 @@
                     return;
                 }
 
-                alphaFoto += 0.015;
+                alphaFoto += 0.016;
                 disegnaFotoConBordo(alphaFoto);
                 requestAnimationFrame(fadeStep);
             }
 
             fadeStep();
         }
+        
 
         function disegnaSingolaScritta(item) {
             const { cx, cy, heartScale } = getMetriche();
