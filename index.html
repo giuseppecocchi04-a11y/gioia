@@ -238,7 +238,6 @@
         }
         function disegnaFotoConBordo(alpha) {
             const { w, h, cx, cy, heartScale } = getMetriche();
-            const boxSize = heartScale * 34;
 
             pCtx.clearRect(0, 0, w, h);
 
@@ -255,22 +254,28 @@
                 }
                 pCtx.closePath();
                 pCtx.clip();
+                
+                const heartW = heartScale * 32.05;
+                const heartH = heartScale * 28.97;
+                const centerOffsetY = heartScale * 2.54;
 
                 const imgRatio = img.naturalWidth / img.naturalHeight;
+                const heartRatio = heartW / heartH;
                 let drawW, drawH;
-                if (imgRatio > 1) {
-                    drawH = boxSize;
-                    drawW = boxSize * imgRatio;
+
+                if (imgRatio > heartRatio) {
+                    drawH = heartH;
+                    drawW = heartH * imgRatio;
                 } else {
-                    drawW = boxSize;
-                    drawH = boxSize / imgRatio;
+                    drawW = heartW;
+                    drawH = heartW / imgRatio;
                 }
 
                 pCtx.globalAlpha = Math.min(1, opacita);
                 pCtx.drawImage(
                     img,
                     cx - drawW / 2,
-                    cy - drawH / 2 + (heartScale * 1.5),
+                    cy + centerOffsetY - drawH / 2,
                     drawW,
                     drawH
                 );
