@@ -53,7 +53,6 @@
             color: #000000;
         }
 
-        /* Canvas dei cuori tracciati dalle scritte (sotto la foto, così il bordo della foto resta pulito) */
         #textHeartsCanvas {
             display: block;
             position: fixed;
@@ -64,7 +63,6 @@
             transition: filter 2.5s ease, opacity 2.5s ease;
         }
 
-        /* Canvas del cuore centrale con la foto */
         #photoCanvas {
             display: block;
             position: fixed;
@@ -76,13 +74,11 @@
             transition: filter 2.5s ease, opacity 2.5s ease;
         }
 
-        /* Negli ultimi 10 secondi sfoca leggermente tutto lasciando intravedere la foto e i cuori */
         .sfocato-finale {
             filter: blur(6px);
             opacity: 0.38 !important;
         }
 
-        /* Scritta finale in sovrimpressione al centro */
         #final-caption {
             position: fixed;
             top: 50%;
@@ -149,7 +145,6 @@
         const DURATA_TOTALE_MS = 185 * 1000; // 3:05 minuti (185s)
         const INIZIO_FINALE_MS = 175 * 1000; // 10 secondi prima della fine (175s)
 
-        // Carica foto.jpg
         const nomiFoto = ["foto.jpg", "Foto.jpg", "foto.jpeg", "foto.png"];
         let idxFoto = 0;
         let fotoPronta = false;
@@ -206,8 +201,9 @@
 
         impostaDimensioniCanvas();
 
+        // Cuore leggermente più largo (17.2 invece di 16)
         function puntoCuore(t, cx, cy, scale) {
-            const x = 16 * Math.pow(Math.sin(t), 3);
+            const x = 17.2 * Math.pow(Math.sin(t), 3);
             const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
             return {
                 x: cx + x * scale,
@@ -215,7 +211,7 @@
             };
         }
 
-        // ATTO 1: Cuore centrale con la foto
+        // ATTO 1: Cuore centrale più largo, leggermente più basso e con la foto
         function avviaAnimazione() {
             if (animazioneAvviata) return;
             animazioneAvviata = true;
@@ -225,8 +221,8 @@
             const w = window.innerWidth;
             const h = window.innerHeight;
             const cx = w / 2;
-            const cy = h * 0.48;
-            const heartScale = Math.min(w, h) / 36;
+            const cy = h * 0.51; // Leggermente più basso rispetto a prima
+            const heartScale = Math.min(w, h) / 34;
 
             const totalSteps = 220;
             let step = 0;
@@ -267,7 +263,7 @@
             }
 
             let alphaFoto = 0;
-            const boxSize = heartScale * 34;
+            const boxSize = heartScale * 36;
 
             function fadeStep() {
                 if (alphaFoto >= 1) {
@@ -333,28 +329,27 @@
             fadeStep();
         }
 
-        // ATTO 2: Una penna di "I love Gioia ♡" disegna in modo fluido tanti cuori concentrici che restano tutti
+        // ATTO 2: Scritte più lente e fittissime che si fondono in una scia rosa continua
         function avviaPennaCuori(cx, cy, baseHeartScale) {
             const w = window.innerWidth;
             const h = window.innerHeight;
-            const maxScale = Math.max(w, h) / 13; // Riempie tutto lo schermo fino agli angoli
+            const maxScale = Math.max(w, h) / 13;
 
-            const fontSize = Math.max(8, Math.min(11, Math.round(baseHeartScale * 0.48)));
-            const passoAnello = baseHeartScale * 0.145; // Distanza fine e regolare tra un cuore e il successivo
+            const fontSize = Math.max(9, Math.min(12, Math.round(baseHeartScale * 0.48)));
+            // Giri molto ravvicinati tra loro per creare la scia rosa continua
+            const passoAnello = baseHeartScale * 0.055;
 
-            // Prepara tutti i cuori concentrici dal bordo della foto fino ai bordi dello schermo
             const anelli = [];
-            for (let s = baseHeartScale * 1.12; s <= maxScale; s += passoAnello) {
-                const perimetro = s * 92;
-                const spazioScritta = fontSize * 6.8; // Ben separate per non accavallarsi, ma fitte lungo la linea
-                const numScritte = Math.max(14, Math.floor(perimetro / spazioScritta));
+            for (let s = baseHeartScale * 1.06; s <= maxScale; s += passoAnello) {
+                const perimetro = s * 96;
+                // Scritte fittissime una dietro l'altra (si leggono sulla punta mentre escono, poi si fondono nella scia)
+                const spazioScritta = fontSize * 1.15;
+                const numScritte = Math.max(60, Math.floor(perimetro / spazioScritta));
                 anelli.push({ scale: s, numScritte: numScritte });
             }
 
-            // Calcola il totale delle scritte per distribuirle in modo fluido fino a 10s prima della fine (~162 secondi)
-            const totaleScritte = anelli.reduce((acc, a) => acc + a.numScritte, 0);
-            const tempoDisponibileMs = 160 * 1000;
-            const msPerScritta = Math.max(12, tempoDisponibileMs / totaleScritte);
+            // Velocità più lenta e ipnotica (circa 26 scritte al secondo, così si legge bene ogni scritta mentre esce)
+            const msPerScritta = 38;
 
             let idxAnello = 0;
             let idxPunto = 0;
@@ -373,25 +368,21 @@
                         if (idxAnello >= anelli.length) break;
 
                         const anello = anelli[idxAnello];
-                        // Sfalsa leggermente l'angolo di partenza ad ogni giro per un effetto ancora più naturale
-                        const offsetAngolo = (idxAnello % 2) * (Math.PI / anello.numScritte);
-                        const t = (idxPunto / anello.numScritte) * Math.PI * 2 + offsetAngolo;
+                        const t = (idxPunto / anello.numScritte) * Math.PI * 2;
                         const pos = puntoCuore(t, cx, cy, anello.scale);
 
-                        // Inclinazione tangente per seguire esattamente la curva del cuore
-                        const dx = 48 * Math.pow(Math.sin(t), 2) * Math.cos(t);
+                        // Tangente adattata al cuore più largo (51.6 = 17.2 * 3)
+                        const dx = 51.6 * Math.pow(Math.sin(t), 2) * Math.cos(t);
                         const dy = -(-13 * Math.sin(t) + 10 * Math.sin(2 * t) + 6 * Math.sin(3 * t) + 4 * Math.sin(4 * t));
                         let angle = Math.atan2(dy, dx);
                         if (angle > Math.PI / 2) angle -= Math.PI;
                         if (angle < -Math.PI / 2) angle += Math.PI;
 
-                        // Leggera variazione di luminosità per dare profondità elegante
-                        const alpha = 0.55 + ((idxAnello % 3) * 0.14);
-
+                        // Opacità morbida così le scritte sovrapposte creano una scia rosa luminosa e vellutata
                         tCtx.save();
                         tCtx.translate(pos.x, pos.y);
                         tCtx.rotate(angle);
-                        tCtx.fillStyle = `rgba(255, 182, 193, ${alpha.toFixed(2)})`;
+                        tCtx.fillStyle = "rgba(255, 182, 193, 0.24)";
                         tCtx.font = `italic 300 ${fontSize}px 'Georgia', serif`;
                         tCtx.textAlign = "center";
                         tCtx.textBaseline = "middle";
@@ -437,14 +428,12 @@
             }, 400);
             avviaAnimazione();
 
-            // A 10 secondi dalla fine (175s): sfoca leggermente foto e trama di cuori e mostra "I love you, Gioia ♡"
             setTimeout(() => {
                 textCanvas.classList.add('sfocato-finale');
                 photoCanvas.classList.add('sfocato-finale');
                 finalCaption.style.opacity = '1';
             }, INIZIO_FINALE_MS);
 
-            // A fine canzone (185s): chiusura dolce
             setTimeout(() => {
                 if (playerReady && player) {
                     player.stopVideo();
