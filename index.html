@@ -16,7 +16,7 @@
             height: 100%;
             background-color: #000000;
             overflow: hidden;
-            font-family: Arial, sans-serif;
+            font-family: 'Georgia', serif;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -31,19 +31,20 @@
             justify-content: center;
             align-items: center;
             z-index: 10;
-            transition: opacity 0.6s ease;
+            transition: opacity 0.8s ease;
         }
 
         #start-btn {
             background: transparent;
             color: #ffb6c1;
-            border: 2px solid #ffb6c1;
-            padding: 18px 38px;
-            font-size: 20px;
+            border: 1.5px solid #ffb6c1;
+            padding: 16px 36px;
+            font-size: 19px;
+            font-family: 'Georgia', serif;
             border-radius: 50px;
             cursor: pointer;
-            letter-spacing: 1px;
-            box-shadow: 0 0 20px rgba(255, 182, 193, 0.35);
+            letter-spacing: 1.5px;
+            box-shadow: 0 0 20px rgba(255, 182, 193, 0.25);
             -webkit-tap-highlight-color: transparent;
         }
 
@@ -59,12 +60,31 @@
             width: 100%;
             height: 100%;
             z-index: 1;
-            transition: opacity 1.5s ease;
+            transition: opacity 1.8s ease;
         }
 
-        #portraitCanvas {
+        #photoCanvas {
             z-index: 2;
             opacity: 0;
+            pointer-events: none;
+            transition: opacity 1.2s ease;
+        }
+
+        #final-caption {
+            position: fixed;
+            bottom: 8%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            text-align: center;
+            color: #ffb6c1;
+            font-size: clamp(22px, 4.5vw, 38px);
+            font-style: italic;
+            letter-spacing: 2px;
+            text-shadow: 0 0 18px rgba(255, 182, 193, 0.45);
+            opacity: 0;
+            transition: opacity 2.5s ease;
+            z-index: 5;
             pointer-events: none;
         }
 
@@ -102,7 +122,8 @@
     </div>
 
     <canvas id="heartCanvas"></canvas>
-    <canvas id="portraitCanvas"></canvas>
+    <canvas id="photoCanvas"></canvas>
+    <div id="final-caption">I love you, Gioia ♡</div>
 
     <div id="end-screen">♡</div>
 
@@ -112,15 +133,21 @@
         let playerReady = false;
         let animazioneAvviata = false;
         const VIDEO_ID = "byxFUKxhT3s";
-        const DURATA_TOTALE_MS = 185 * 1000; // 3:05 minuti totali
+        const DURATA_TOTALE_MS = 185 * 1000; // 3:05 minuti
 
-        // Carica direttamente disegno.png presente nel repository
-        let immaginePronta = false;
-        const imgDisegno = new Image();
-        imgDisegno.onload = () => {
-            immaginePronta = true;
-        };
-        imgDisegno.src = "disegno.png?v=" + Date.now();
+        // Carica foto.jpg
+        const nomiFoto = ["foto.jpg", "Foto.jpg", "foto.jpeg", "foto.png"];
+        let idxFoto = 0;
+        let fotoPronta = false;
+        const imgFoto = new Image();
+
+        function caricaFoto() {
+            if (idxFoto >= nomiFoto.length) return;
+            imgFoto.src = nomiFoto[idxFoto] + "?v=" + Date.now();
+        }
+        imgFoto.onload = () => { fotoPronta = true; };
+        imgFoto.onerror = () => { idxFoto++; caricaFoto(); };
+        caricaFoto();
 
         function onYouTubeIframeAPIReady() {
             player = new YT.Player('youtube-player', {
@@ -141,8 +168,9 @@
 
         const heartCanvas = document.getElementById('heartCanvas');
         const ctx = heartCanvas.getContext('2d');
-        const portraitCanvas = document.getElementById('portraitCanvas');
-        const pCtx = portraitCanvas.getContext('2d');
+        const photoCanvas = document.getElementById('photoCanvas');
+        const pCtx = photoCanvas.getContext('2d');
+        const finalCaption = document.getElementById('final-caption');
 
         const overlay = document.getElementById('overlay');
         const startBtn = document.getElementById('start-btn');
@@ -157,91 +185,143 @@
             heartCanvas.height = h * dpr;
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-            portraitCanvas.width = w * dpr;
-            portraitCanvas.height = h * dpr;
+            photoCanvas.width = w * dpr;
+            photoCanvas.height = h * dpr;
             pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
 
         impostaDimensioniCanvas();
 
-        function avviaTracciamentoFoto() {
-            if (!immaginePronta || imgDisegno.naturalWidth === 0) return;
-
-            heartCanvas.style.opacity = '0.15';
-            portraitCanvas.style.opacity = '1';
-
-            const w = window.innerWidth;
-            const h = window.innerHeight;
-
-            const offCanvas = document.createElement('canvas');
-            const offCtx = offCanvas.getContext('2d');
-
-            const imgRatio = imgDisegno.naturalWidth / imgDisegno.naturalHeight;
-            const screenRatio = w / h;
-            let drawW, drawH;
-
-            // Adatta proporzionalmente il ritratto a qualsiasi schermo (PC, tablet, smartphone)
-            if (screenRatio > imgRatio) {
-                drawH = h * 0.85;
-                drawW = drawH * imgRatio;
-            } else {
-                drawW = w * 0.90;
-                drawH = drawW / imgRatio;
-            }
-
-            const offsetX = (w - drawW) / 2;
-            const offsetY = (h - drawH) / 2;
-
-            offCanvas.width = Math.round(drawW);
-            offCanvas.height = Math.round(drawH);
-            offCtx.drawImage(imgDisegno, 0, 0, offCanvas.width, offCanvas.height);
-
-            const imgData = offCtx.getImageData(0, 0, offCanvas.width, offCanvas.height);
-            const data = imgData.data;
-
-            const puntiContorno = [];
-            for (let y = 0; y < offCanvas.height; y++) {
-                for (let x = 0; x < offCanvas.width; x++) {
-                    const idx = (y * offCanvas.width + x) * 4;
-                    const luminosita = (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
-
-                    if (luminosita < 210) {
-                        const intensita = Math.min(1, (230 - luminosita) / 180);
-                        puntiContorno.push({
-                            x: offsetX + x,
-                            y: offsetY + y,
-                            alpha: intensita
-                        });
-                    }
-                }
-            }
-
-            // Tracciamento fluido dall'alto verso il basso
-            puntiContorno.sort((a, b) => (a.y + Math.sin(a.x * 0.03) * 18) - (b.y + Math.sin(b.x * 0.03) * 18));
-
-            const durataFotoMs = 75000; // 75 secondi per completare il disegno sulla musica
-            const fps = 60;
-            const totalFrames = (durataFotoMs / 1000) * fps;
-            const puntiPerFrame = Math.max(10, Math.ceil(puntiContorno.length / totalFrames));
-
-            let index = 0;
-            function disegnaContorni() {
-                if (index >= puntiContorno.length) return;
-
-                const fine = Math.min(index + puntiPerFrame, puntiContorno.length);
-                for (let k = index; k < fine; k++) {
-                    const p = puntiContorno[k];
-                    pCtx.fillStyle = `rgba(255, 182, 193, ${p.alpha})`;
-                    pCtx.fillRect(p.x, p.y, 1.5, 1.5);
-                }
-
-                index = fine;
-                requestAnimationFrame(disegnaContorni);
-            }
-
-            disegnaContorni();
+        function puntoCuore(t, cx, cy, scale) {
+            const x = 16 * Math.pow(Math.sin(t), 3);
+            const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+            return {
+                x: cx + x * scale,
+                y: cy + y * scale
+            };
         }
 
+        // ATTO 2: Cornice fine a cuore + foto vera + scritta finale
+        function avviaScenaFoto() {
+            heartCanvas.style.opacity = '0';
+
+            setTimeout(() => {
+                photoCanvas.style.opacity = '1';
+
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const cx = w / 2;
+                const cy = h * 0.43;
+                const heartScale = Math.min(w, h) / 42;
+
+                const totalSteps = 260;
+                let step = 0;
+
+                function tracciaCornice() {
+                    if (step <= totalSteps) {
+                        const t1 = (step / totalSteps) * Math.PI * 2;
+                        const t2 = ((step + 1) / totalSteps) * Math.PI * 2;
+                        const p1 = puntoCuore(t1, cx, cy, heartScale);
+                        const p2 = puntoCuore(t2, cx, cy, heartScale);
+
+                        pCtx.save();
+                        pCtx.beginPath();
+                        pCtx.moveTo(p1.x, p1.y);
+                        pCtx.lineTo(p2.x, p2.y);
+                        pCtx.strokeStyle = "#ffb6c1";
+                        pCtx.lineWidth = 2;
+                        pCtx.lineCap = "round";
+                        pCtx.shadowColor = "#ffb6c1";
+                        pCtx.shadowBlur = 10;
+                        pCtx.stroke();
+                        pCtx.restore();
+
+                        step++;
+                        setTimeout(tracciaCornice, 45);
+                    } else {
+                        rivelaFotoDentroCuore(cx, cy, heartScale);
+                    }
+                }
+
+                tracciaCornice();
+            }, 1500);
+        }
+
+        function rivelaFotoDentroCuore(cx, cy, heartScale) {
+            if (!fotoPronta || imgFoto.naturalWidth === 0) {
+                finalCaption.style.opacity = '1';
+                return;
+            }
+
+            let alphaFoto = 0;
+            const boxSize = heartScale * 34;
+
+            function fadeStep() {
+                if (alphaFoto >= 1) {
+                    finalCaption.style.opacity = '1';
+                    return;
+                }
+
+                alphaFoto += 0.012;
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                pCtx.clearRect(0, 0, w, h);
+
+                pCtx.save();
+                pCtx.beginPath();
+                for (let k = 0; k <= 200; k++) {
+                    const t = (k / 200) * Math.PI * 2;
+                    const p = puntoCuore(t, cx, cy, heartScale);
+                    if (k === 0) pCtx.moveTo(p.x, p.y);
+                    else pCtx.lineTo(p.x, p.y);
+                }
+                pCtx.closePath();
+                pCtx.clip();
+
+                const imgRatio = imgFoto.naturalWidth / imgFoto.naturalHeight;
+                let drawW, drawH;
+                if (imgRatio > 1) {
+                    drawH = boxSize;
+                    drawW = boxSize * imgRatio;
+                } else {
+                    drawW = boxSize;
+                    drawH = boxSize / imgRatio;
+                }
+
+                pCtx.globalAlpha = Math.min(1, alphaFoto);
+                pCtx.drawImage(
+                    imgFoto,
+                    cx - drawW / 2,
+                    cy - drawH / 2 + (heartScale * 1.5),
+                    drawW,
+                    drawH
+                );
+                pCtx.restore();
+
+                // Bordo sottile luminoso sopra la foto
+                pCtx.save();
+                pCtx.beginPath();
+                for (let k = 0; k <= 200; k++) {
+                    const t = (k / 200) * Math.PI * 2;
+                    const p = puntoCuore(t, cx, cy, heartScale);
+                    if (k === 0) pCtx.moveTo(p.x, p.y);
+                    else pCtx.lineTo(p.x, p.y);
+                }
+                pCtx.closePath();
+                pCtx.strokeStyle = "#ffb6c1";
+                pCtx.lineWidth = 2;
+                pCtx.shadowColor = "#ffb6c1";
+                pCtx.shadowBlur = 12;
+                pCtx.stroke();
+                pCtx.restore();
+
+                requestAnimationFrame(fadeStep);
+            }
+
+            fadeStep();
+        }
+
+        // ATTO 1: Versione fine e ariosa (solo 6 anelli distanziati con 28 scritte leggibili per giro)
         function avviaAnimazione() {
             if (animazioneAvviata) return;
             animazioneAvviata = true;
@@ -254,28 +334,33 @@
             const centerY = h * 0.47;
             const baseScale = Math.min(w, h) / 1550;
 
-            let scale = 11;
+            // Solo 6 onde concentriche ben distanziate (molto più fine, zero sovrapposizioni)
+            const livelliScala = [12, 17.5, 23, 28.5, 34, 39.5];
+            let idxScala = 0;
             let i = 0;
-            const maxScale = 40;
-            const steps = 120;
-            const intervalloMs = 30; // ~105 secondi per il cuore, poi parte subito il ritratto rosa
+            const steps = 28; // 28 scritte nitide per anello anziché 120 impastate
+            const intervalloMs = 680; // Ritmo lento e ipnotico (~115 secondi totali)
 
             function drawStep() {
-                if (scale >= maxScale) {
-                    avviaTracciamentoFoto();
+                if (idxScala >= livelliScala.length) {
+                    avviaScenaFoto();
                     return;
                 }
 
-                const fontSize = Math.max(11, Math.round(17 * baseScale));
+                const scale = livelliScala[idxScala];
+                const fontSize = Math.max(9, Math.round(13 * baseScale));
                 const t = i * (Math.PI * 2) / steps;
+
                 const x = 16 * Math.pow(Math.sin(t), 3);
                 const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
 
                 const drawX = centerX + (x * scale * baseScale);
                 const drawY = centerY + (y * scale * baseScale);
 
-                ctx.fillStyle = "#ffb6c1";
-                ctx.font = `normal ${fontSize}px Arial`;
+                // Opacità crescente dall'anello interno a quello esterno per un effetto delicato
+                const alpha = 0.45 + (idxScala / livelliScala.length) * 0.55;
+                ctx.fillStyle = `rgba(255, 182, 193, ${alpha.toFixed(2)})`;
+                ctx.font = `300 ${fontSize}px 'Georgia', serif`;
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
                 ctx.fillText("I love Gioia ♡", drawX, drawY);
@@ -283,7 +368,7 @@
                 i++;
                 if (i >= steps) {
                     i = 0;
-                    scale++;
+                    idxScala++;
                 }
 
                 setTimeout(drawStep, intervalloMs);
