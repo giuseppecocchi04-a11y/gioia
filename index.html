@@ -31,7 +31,7 @@
             justify-content: center;
             align-items: center;
             z-index: 10;
-            transition: opacity 0.8s ease;
+            transition: opacity 0.5s ease;
         }
 
         #start-btn {
@@ -53,23 +53,36 @@
             color: #000000;
         }
 
-        canvas {
+        /* Canvas delle onde di scritte (sotto la foto, così nascono da dietro il suo bordo) */
+        #ripplesCanvas {
             display: block;
             position: fixed;
             inset: 0;
             width: 100%;
             height: 100%;
             z-index: 1;
-            transition: opacity 1.8s ease;
+            transition: filter 2.5s ease, opacity 2.5s ease;
         }
 
+        /* Canvas del cuore centrale con la foto */
         #photoCanvas {
+            display: block;
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
             z-index: 2;
-            opacity: 0;
             pointer-events: none;
-            transition: opacity 1.2s ease;
+            transition: filter 2.5s ease, opacity 2.5s ease;
         }
 
+        /* Classe applicata negli ultimi 10 secondi per sfocare e lasciare intravedere il tutto */
+        .sfocato-finale {
+            filter: blur(6px);
+            opacity: 0.38 !important;
+        }
+
+        /* Scritta finale in sovrimpressione al centro */
         #final-caption {
             position: fixed;
             top: 50%;
@@ -78,10 +91,10 @@
             width: 90%;
             text-align: center;
             color: #ffb6c1;
-            font-size: clamp(28px, 6vw, 48px);
+            font-size: clamp(30px, 6.5vw, 54px);
             font-style: italic;
             letter-spacing: 2px;
-            text-shadow: 0 0 22px rgba(255, 182, 193, 0.6);
+            text-shadow: 0 0 25px rgba(0, 0, 0, 0.95), 0 0 22px rgba(255, 182, 193, 0.75);
             opacity: 0;
             transition: opacity 2.5s ease;
             z-index: 5;
@@ -121,7 +134,7 @@
         <div id="youtube-player"></div>
     </div>
 
-    <canvas id="heartCanvas"></canvas>
+    <canvas id="ripplesCanvas"></canvas>
     <canvas id="photoCanvas"></canvas>
     <div id="final-caption">I love you, Gioia ♡</div>
 
@@ -133,7 +146,8 @@
         let playerReady = false;
         let animazioneAvviata = false;
         const VIDEO_ID = "byxFUKxhT3s";
-        const DURATA_TOTALE_MS = 185 * 1000; // 3:05 minuti
+        const DURATA_TOTALE_MS = 185 * 1000; // 3:05 minuti (185s)
+        const INIZIO_FINALE_MS = 175 * 1000; // 10 secondi prima della fine (175s)
 
         // Carica foto.jpg
         const nomiFoto = ["foto.jpg", "Foto.jpg", "foto.jpeg", "foto.png"];
@@ -166,8 +180,8 @@
             });
         }
 
-        const heartCanvas = document.getElementById('heartCanvas');
-        const ctx = heartCanvas.getContext('2d');
+        const ripplesCanvas = document.getElementById('ripplesCanvas');
+        const rCtx = ripplesCanvas.getContext('2d');
         const photoCanvas = document.getElementById('photoCanvas');
         const pCtx = photoCanvas.getContext('2d');
         const finalCaption = document.getElementById('final-caption');
@@ -181,9 +195,9 @@
             const w = window.innerWidth;
             const h = window.innerHeight;
 
-            heartCanvas.width = w * dpr;
-            heartCanvas.height = h * dpr;
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ripplesCanvas.width = w * dpr;
+            ripplesCanvas.height = h * dpr;
+            rCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
             photoCanvas.width = w * dpr;
             photoCanvas.height = h * dpr;
@@ -191,6 +205,7 @@
         }
 
         impostaDimensioniCanvas();
+        window.addEventListener('resize', impostaDimensioniCanvas);
 
         function puntoCuore(t, cx, cy, scale) {
             const x = 16 * Math.pow(Math.sin(t), 3);
@@ -201,21 +216,21 @@
             };
         }
 
-        // ATTO 1: Parte subito tracciando la cornice a cuore e rivelando la foto
+        // ATTO 1: Cuore centrale più grande che si traccia e svela la foto
         function avviaAnimazione() {
             if (animazioneAvviata) return;
             animazioneAvviata = true;
 
             impostaDimensioniCanvas();
-            photoCanvas.style.opacity = '1';
 
             const w = window.innerWidth;
             const h = window.innerHeight;
             const cx = w / 2;
-            const cy = h * 0.47;
-            const heartScale = Math.min(w, h) / 44;
+            const cy = h * 0.48;
+            // Cuore centrale più grande rispetto a prima (/ 36 invece di / 44)
+            const heartScale = Math.min(w, h) / 36;
 
-            const totalSteps = 260;
+            const totalSteps = 220;
             let step = 0;
 
             function tracciaCornice() {
@@ -230,15 +245,15 @@
                     pCtx.moveTo(p1.x, p1.y);
                     pCtx.lineTo(p2.x, p2.y);
                     pCtx.strokeStyle = "#ffb6c1";
-                    pCtx.lineWidth = 2;
+                    pCtx.lineWidth = 2.2;
                     pCtx.lineCap = "round";
                     pCtx.shadowColor = "#ffb6c1";
-                    pCtx.shadowBlur = 10;
+                    pCtx.shadowBlur = 12;
                     pCtx.stroke();
                     pCtx.restore();
 
                     step++;
-                    setTimeout(tracciaCornice, 45);
+                    setTimeout(tracciaCornice, 32); // Traccia il contorno in ~7 secondi
                 } else {
                     rivelaFotoDentroCuore(cx, cy, heartScale);
                 }
@@ -249,7 +264,7 @@
 
         function rivelaFotoDentroCuore(cx, cy, heartScale) {
             if (!fotoPronta || imgFoto.naturalWidth === 0) {
-                avviaCorniceScritte(cx, cy, heartScale);
+                avviaOndeScritte();
                 return;
             }
 
@@ -258,11 +273,11 @@
 
             function fadeStep() {
                 if (alphaFoto >= 1) {
-                    avviaCorniceScritte(cx, cy, heartScale);
+                    avviaOndeScritte();
                     return;
                 }
 
-                alphaFoto += 0.012;
+                alphaFoto += 0.015;
                 const w = window.innerWidth;
                 const h = window.innerHeight;
                 pCtx.clearRect(0, 0, w, h);
@@ -308,9 +323,9 @@
                 }
                 pCtx.closePath();
                 pCtx.strokeStyle = "#ffb6c1";
-                pCtx.lineWidth = 2;
+                pCtx.lineWidth = 2.2;
                 pCtx.shadowColor = "#ffb6c1";
-                pCtx.shadowBlur = 12;
+                pCtx.shadowBlur = 14;
                 pCtx.stroke();
                 pCtx.restore();
 
@@ -320,59 +335,97 @@
             fadeStep();
         }
 
-        // ATTO 2: Le scritte "I love Gioia ♡" incorniciano il cuore seguendone la curva
-        function avviaCorniceScritte(cx, cy, heartScale) {
-            const w = window.innerWidth;
-            const h = window.innerHeight;
-            const outerScale = heartScale * 1.16;
-            const fontSize = Math.max(11, Math.round(Math.min(w, h) / 48));
-            const numScritte = 22;
-            let k = 0;
+        // ATTO 2: Effetto "sasso nell'acqua" — anelli di trenini "I love Gioia ♡" che girano e si allargano
+        function avviaOndeScritte() {
+            const onde = [];
+            let ultimoSpawn = 0;
+            const intervalloSpawnMs = 3800; // Ogni 3.8 secondi nasce un nuovo anello dal bordo della foto
+            let faseRotazione = 0;
 
-            function scriviProssima() {
-                if (k >= numScritte) {
-                    setTimeout(() => {
-                        photoCanvas.style.transition = "opacity 3.5s ease";
-                        heartCanvas.style.transition = "opacity 3.5s ease";
-                        photoCanvas.style.opacity = "0";
-                        heartCanvas.style.opacity = "0";
+            function animazioneOnde(timestamp) {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const cx = w / 2;
+                const cy = h * 0.48;
+                const baseHeartScale = Math.min(w, h) / 36;
+                const maxScaleSchermo = Math.max(w, h) / 14; // Oltre questo esce completamente dallo schermo
 
-                        setTimeout(() => {
-                            finalCaption.style.opacity = "1";
-                        }, 1800);
-                    }, 6000);
-                    return;
+                rCtx.clearRect(0, 0, w, h);
+
+                // Genera un nuovo anello che parte proprio dal bordo della foto
+                if (!ultimoSpawn || timestamp - ultimoSpawn >= intervalloSpawnMs) {
+                    onde.push({
+                        scale: baseHeartScale * 1.03,
+                        direzione: onde.length % 2 === 0 ? 1 : -1 // Alterna leggermente la scia per un effetto ancora più armonioso
+                    });
+                    ultimoSpawn = timestamp;
                 }
 
-                const t = (k / numScritte) * Math.PI * 2;
-                const pos = puntoCuore(t, cx, cy, outerScale);
+                faseRotazione += 0.0022; // Velocità fluida con cui il trenino scorre lungo il cuore
 
-                const dx = 48 * Math.pow(Math.sin(t), 2) * Math.cos(t);
-                const dy = -(-13 * Math.sin(t) + 10 * Math.sin(2 * t) + 6 * Math.sin(3 * t) + 4 * Math.sin(4 * t));
-                let angle = Math.atan2(dy, dx);
-                if (angle > Math.PI / 2) angle -= Math.PI;
-                if (angle < -Math.PI / 2) angle += Math.PI;
+                for (let idx = onde.length - 1; idx >= 0; idx--) {
+                    const onda = onde[idx];
+                    // Si allarga dolcemente verso l'esterno come un cerchio nell'acqua
+                    onda.scale += baseHeartScale * 0.0022;
 
-                ctx.save();
-                ctx.translate(pos.x, pos.y);
-                ctx.rotate(angle);
-                ctx.fillStyle = "#ffb6c1";
-                ctx.font = `italic ${fontSize}px 'Georgia', serif`;
-                ctx.textAlign = "center";
-                ctx.textBaseline = "middle";
-                ctx.shadowColor = "rgba(255, 182, 193, 0.5)";
-                ctx.shadowBlur = 8;
-                ctx.fillText("I love Gioia ♡", 0, 0);
-                ctx.restore();
+                    // Se è uscito completamente dallo schermo, lo rimuove
+                    if (onda.scale > maxScaleSchermo) {
+                        onde.splice(idx, 1);
+                        continue;
+                    }
 
-                k++;
-                setTimeout(scriviProssima, 450);
+                    // Calcola quante scritte stanno sul perimetro di questo anello senza mai accavallarsi
+                    const fontSize = Math.max(9, Math.min(14, Math.round(onda.scale * 0.42)));
+                    const perimetroStimato = onda.scale * 92;
+                    const spazioPerScritta = fontSize * 8.2; // Garantisce spazio vuoto tra una scritta e la successiva
+                    const numScritte = Math.max(10, Math.floor(perimetroStimato / spazioPerScritta));
+
+                    // Dissolvenza morbida quando nasce dal bordo della foto
+                    const progresso = (onda.scale - baseHeartScale) / (maxScaleSchermo - baseHeartScale);
+                    let alpha = 0.72;
+                    if (progresso < 0.08) alpha = (progresso / 0.08) * 0.72;
+
+                    rCtx.save();
+                    rCtx.fillStyle = `rgba(255, 182, 193, ${alpha.toFixed(2)})`;
+                    rCtx.font = `italic 300 ${fontSize}px 'Georgia', serif`;
+                    rCtx.textAlign = "center";
+                    rCtx.textBaseline = "middle";
+
+                    for (let k = 0; k < numScritte; k++) {
+                        const t = ((k / numScritte) * Math.PI * 2 + faseRotazione) % (Math.PI * 2);
+                        const pos = puntoCuore(t, cx, cy, onda.scale);
+
+                        // Inclinazione tangente al cuore
+                        const dx = 48 * Math.pow(Math.sin(t), 2) * Math.cos(t);
+                        const dy = -(-13 * Math.sin(t) + 10 * Math.sin(2 * t) + 6 * Math.sin(3 * t) + 4 * Math.sin(4 * t));
+                        let angle = Math.atan2(dy, dx);
+                        if (angle > Math.PI / 2) angle -= Math.PI;
+                        if (angle < -Math.PI / 2) angle += Math.PI;
+
+                        rCtx.save();
+                        rCtx.translate(pos.x, pos.y);
+                        rCtx.rotate(angle);
+                        rCtx.fillText("I love Gioia ♡", 0, 0);
+                        rCtx.restore();
+                    }
+
+                    rCtx.restore();
+                }
+
+                requestAnimationFrame(animazioneOnde);
             }
 
-            scriviProssima();
+            requestAnimationFrame(animazioneOnde);
         }
-        
+
+        // AVVIO ISTANTANEO AL CLIC
         startBtn.addEventListener('click', () => {
+            // 1. La musica parte ALL'ISTANTE appena si tocca il pulsante
+            if (playerReady && player) {
+                player.setVolume(100);
+                player.playVideo();
+            }
+
             const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
             if (!isMobile) {
                 const elem = document.documentElement;
@@ -383,17 +436,21 @@
                 }
             }
 
-            if (playerReady && player) {
-                player.setVolume(100);
-                player.playVideo();
-            }
-
+            // 2. L'animazione parte immediatamente insieme alla musica (zero attesa)
             overlay.style.opacity = '0';
             setTimeout(() => {
                 overlay.style.display = 'none';
-                avviaAnimazione();
             }, 400);
+            avviaAnimazione();
 
+            // 3. A 10 secondi dalla fine (175s): sfoca leggermente foto e cerchi nell'acqua e mostra "I love you, Gioia ♡"
+            setTimeout(() => {
+                ripplesCanvas.classList.add('sfocato-finale');
+                photoCanvas.classList.add('sfocato-finale');
+                finalCaption.style.opacity = '1';
+            }, INIZIO_FINALE_MS);
+
+            // 4. A fine canzone (185s): chiusura dolce
             setTimeout(() => {
                 if (playerReady && player) {
                     player.stopVideo();
