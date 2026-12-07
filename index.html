@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Per Gioia ♡</title>
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
     <style>
         * {
             margin: 0;
@@ -74,27 +75,19 @@
             transition: filter 2.5s ease, opacity 2.5s ease;
         }
 
+        #finalPenCanvas {
+            display: block;
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            pointer-events: none;
+        }
+
         .sfocato-finale {
             filter: blur(6px);
             opacity: 0.38 !important;
-        }
-
-        #final-caption {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            width: 90%;
-            text-align: center;
-            color: #ffb6c1;
-            font-size: clamp(30px, 6.5vw, 54px);
-            font-style: italic;
-            letter-spacing: 2px;
-            text-shadow: 0 0 25px rgba(0, 0, 0, 0.95), 0 0 22px rgba(255, 182, 193, 0.75);
-            opacity: 0;
-            transition: opacity 2.5s ease;
-            z-index: 5;
-            pointer-events: none;
         }
 
         #player-container {
@@ -132,7 +125,7 @@
 
     <canvas id="textHeartsCanvas"></canvas>
     <canvas id="photoCanvas"></canvas>
-    <div id="final-caption">I love you, Gioia ♡</div>
+    <canvas id="finalPenCanvas"></canvas>
 
     <div id="end-screen">♡</div>
 
@@ -179,7 +172,8 @@
         const tCtx = textCanvas.getContext('2d');
         const photoCanvas = document.getElementById('photoCanvas');
         const pCtx = photoCanvas.getContext('2d');
-        const finalCaption = document.getElementById('final-caption');
+        const finalPenCanvas = document.getElementById('finalPenCanvas');
+        const fCtx = finalPenCanvas.getContext('2d');
 
         const overlay = document.getElementById('overlay');
         const startBtn = document.getElementById('start-btn');
@@ -187,6 +181,8 @@
 
         let fotoCompleta = false;
         let scritteDisegnate = [];
+        let finaleAvviato = false;
+        let progressoPennaFinale = 0;
 
         // Proporzioni fisse e bloccate identiche a schermo piccolo e a schermo intero
         function getMetriche() {
@@ -215,11 +211,18 @@
             photoCanvas.height = Math.round(h * dpr);
             pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+            finalPenCanvas.width = Math.round(w * dpr);
+            finalPenCanvas.height = Math.round(h * dpr);
+            fCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
             if (fotoCompleta) {
                 disegnaFotoConBordo(1);
             }
             if (scritteDisegnate.length > 0) {
                 ridisegnaScritte();
+            }
+            if (finaleAvviato) {
+                disegnaScrittaFinaleConPenna(progressoPennaFinale);
             }
         }
 
@@ -442,6 +445,68 @@
             requestAnimationFrame(disegnaConPenna);
         }
 
+        // ATTO 3 (Ultimi 10 secondi): Scritta corsiva unita tracciata con effetto penna DENTRO il cuore
+        function disegnaScrittaFinaleConPenna(progresso) {
+            const { w, h, cx, cy, heartScale } = getMetriche();
+            fCtx.clearRect(0, 0, w, h);
+
+            const testo = "I love you, Gioia ♡";
+            // La larghezza interna utile del cuore all'altezza centrale è circa heartScale * 24
+            const larghezzaMaxInterna = heartScale * 22.5;
+            let fontSize = Math.round(heartScale * 3.1);
+
+            fCtx.save();
+            fCtx.font = `italic ${fontSize}px 'Great Vibes', 'Georgia', cursive`;
+            const larghezzaMisurata = fCtx.measureText(testo).width;
+            if (larghezzaMisurata > larghezzaMaxInterna) {
+                fontSize = Math.floor(fontSize * (larghezzaMaxInterna / larghezzaMisurata));
+            }
+            fCtx.font = `italic ${fontSize}px 'Great Vibes', 'Georgia', cursive`;
+
+            const larghezzaReale = fCtx.measureText(testo).width;
+            const posX = cx;
+            const posY = cy + (heartScale * 1.4); // Centrata nella parte più ampia del cuore
+
+            // Maschera progressiva da sinistra a destra che simula la penna che scrive in corsivo continuo
+            const xInizio = posX - (larghezzaReale / 2) - 10;
+            const larghezzaSvelata = (larghezzaReale + 20) * Math.min(1, progresso);
+
+            fCtx.beginPath();
+            fCtx.rect(xInizio, posY - fontSize * 1.5, larghezzaSvelata, fontSize * 3);
+            fCtx.clip();
+
+            fCtx.fillStyle = "#ffb6c1";
+            fCtx.textAlign = "center";
+            fCtx.textBaseline = "middle";
+            fCtx.shadowColor = "rgba(0, 0, 0, 0.9)";
+            fCtx.shadowBlur = 14;
+            fCtx.fillText(testo, posX, posY);
+
+            // Seconda passata leggera per bagliore rosa morbido
+            fCtx.shadowColor = "rgba(255, 182, 193, 0.85)";
+            fCtx.shadowBlur = 18;
+            fCtx.fillText(testo, posX, posY);
+            fCtx.restore();
+        }
+
+        function avviaScritturaFinalePenna() {
+            finaleAvviato = true;
+            const durataScritturaMs = 4500; // 4,5 secondi di tratto fluido della penna
+            const inizio = performance.now();
+
+            function stepPenna(ora) {
+                const trascorso = ora - inizio;
+                progressoPennaFinale = Math.min(1, trascorso / durataScritturaMs);
+                disegnaScrittaFinaleConPenna(progressoPennaFinale);
+
+                if (progressoPennaFinale < 1) {
+                    requestAnimationFrame(stepPenna);
+                }
+            }
+
+            requestAnimationFrame(stepPenna);
+        }
+
         // AVVIO ISTANTANEO AL CLIC
         startBtn.addEventListener('click', () => {
             if (playerReady && player) {
@@ -465,10 +530,11 @@
             }, 400);
             avviaAnimazione();
 
+            // A 10 secondi dalla fine (175s): sfoca leggermente tutto e parte la penna dentro il cuore
             setTimeout(() => {
                 textCanvas.classList.add('sfocato-finale');
                 photoCanvas.classList.add('sfocato-finale');
-                finalCaption.style.opacity = '1';
+                setTimeout(avviaScritturaFinalePenna, 1200);
             }, INIZIO_FINALE_MS);
 
             setTimeout(() => {
