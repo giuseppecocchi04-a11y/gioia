@@ -59,6 +59,13 @@
             width: 100%;
             height: 100%;
             z-index: 1;
+            transition: opacity 1.5s ease;
+        }
+
+        #portraitCanvas {
+            z-index: 2;
+            opacity: 0;
+            pointer-events: none;
         }
 
         #player-container {
@@ -95,6 +102,7 @@
     </div>
 
     <canvas id="heartCanvas"></canvas>
+    <canvas id="portraitCanvas"></canvas>
 
     <div id="end-screen">♡</div>
 
@@ -104,7 +112,11 @@
         let playerReady = false;
         let animazioneAvviata = false;
         const VIDEO_ID = "byxFUKxhT3s";
-        const DURATA_TOTALE_MS = 185 * 1000;
+        const DURATA_TOTALE_MS = 185 * 1000; // 3:05 minuti totali
+
+        // Pre-carica il disegno
+        const imgDisegno = new Image();
+        imgDisegno.src = "disegno.jpg";
 
         function onYouTubeIframeAPIReady() {
             player = new YT.Player('youtube-player', {
@@ -123,8 +135,11 @@
             });
         }
 
-        const canvas = document.getElementById('heartCanvas');
-        const ctx = canvas.getContext('2d');
+        const heartCanvas = document.getElementById('heartCanvas');
+        const ctx = heartCanvas.getContext('2d');
+        const portraitCanvas = document.getElementById('portraitCanvas');
+        const pCtx = portraitCanvas.getContext('2d');
+
         const overlay = document.getElementById('overlay');
         const startBtn = document.getElementById('start-btn');
         const endScreen = document.getElementById('end-screen');
@@ -133,12 +148,102 @@
             const dpr = window.devicePixelRatio || 1;
             const w = window.innerWidth;
             const h = window.innerHeight;
-            canvas.width = w * dpr;
-            canvas.height = h * dpr;
+
+            heartCanvas.width = w * dpr;
+            heartCanvas.height = h * dpr;
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            portraitCanvas.width = w * dpr;
+            portraitCanvas.height = h * dpr;
+            pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
 
         impostaDimensioniCanvas();
+
+        function avviaTracciamentoFoto() {
+            // Fa sfumare leggermente il cuore sullo sfondo e mostra il canvas del disegno
+            heartCanvas.style.opacity = '0.15';
+            portraitCanvas.style.opacity = '1';
+
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+
+            // Crea un canvas temporaneo per convertire il line-art nero in rosa #ffb6c1 su trasparente
+            const offCanvas = document.createElement('canvas');
+            const offCtx = offCanvas.getContext('2d');
+
+            const imgRatio = imgDisegno.width / imgDisegno.height;
+            const screenRatio = w / h;
+            let drawW, drawH;
+
+            // Adatta il disegno allo schermo lasciando margine elegante (85%)
+            if (screenRatio > imgRatio) {
+                drawH = h * 0.85;
+                drawW = drawH * imgRatio;
+            } else {
+                drawW = w * 0.90;
+                drawH = drawW / imgRatio;
+            }
+
+            const offsetX = (w - drawW) / 2;
+            const offsetY = (h - drawH) / 2;
+
+            offCanvas.width = Math.round(drawW);
+            offCanvas.height = Math.round(drawH);
+            offCtx.drawImage(imgDisegno, 0, 0, offCanvas.width, offCanvas.height);
+
+            const imgData = offCtx.getImageData(0, 0, offCanvas.width, offCanvas.height);
+            const data = imgData.data;
+
+            // Raccoglie tutti i pixel dei contorni scuri e li colora in rosa #ffb6c1
+            const puntiContorno = [];
+            for (let y = 0; y < offCanvas.height; y++) {
+                for (let x = 0; x < offCanvas.width; x++) {
+                    const idx = (y * offCanvas.width + x) * 4;
+                    const r = data[idx];
+                    const g = data[idx + 1];
+                    const b = data[idx + 2];
+                    const luminosita = (r + g + b) / 3;
+
+                    // Se il pixel appartiene a una linea del disegno (non è bianco)
+                    if (luminosita < 210) {
+                        const intensita = Math.min(1, (230 - luminosita) / 180);
+                        puntiContorno.push({
+                            x: offsetX + x,
+                            y: offsetY + y,
+                            alpha: intensita
+                        });
+                    }
+                }
+            }
+
+            // Ordina i punti seguendo i contorni vicini (effetto penna che traccia)
+            // Raggruppa a strisce fluide dall'alto verso il basso con leggera onda
+            puntiContorno.sort((a, b) => (a.y + Math.sin(a.x * 0.03) * 18) - (b.y + Math.sin(b.x * 0.03) * 18));
+
+            // Durata tracciamento foto: ~45 secondi (per finire insieme alla canzone)
+            const durataFotoMs = 45000;
+            const fps = 60;
+            const totalFrames = (durataFotoMs / 1000) * fps;
+            const puntiPerFrame = Math.max(10, Math.ceil(puntiContorno.length / totalFrames));
+
+            let index = 0;
+            function disegnaContorni() {
+                if (index >= puntiContorno.length) return;
+
+                const fine = Math.min(index + puntiPerFrame, puntiContorno.length);
+                for (let k = index; k < fine; k++) {
+                    const p = puntiContorno[k];
+                    pCtx.fillStyle = `rgba(255, 182, 193, ${p.alpha})`;
+                    pCtx.fillRect(p.x, p.y, 1.4, 1.4);
+                }
+
+                index = fine;
+                requestAnimationFrame(disegnaContorni);
+            }
+
+            disegnaContorni();
+        }
 
         function avviaAnimazione() {
             if (animazioneAvviata) return;
@@ -149,17 +254,26 @@
             const w = window.innerWidth;
             const h = window.innerHeight;
             const centerX = w / 2;
-            const centerY = h / 2;
-            const baseScale = Math.min(w, h) / 1350;
+            const centerY = h * 0.47; // Leggermente più in alto per non far toccare la punta sotto su PC
+
+            // Divisore 1550 così il cuore non sborda mai né su PC né su smartphone
+            const baseScale = Math.min(w, h) / 1550;
 
             let scale = 11;
             let i = 0;
             const maxScale = 40;
             const steps = 120;
-            const intervalloMs = 53;
+            // 39 ms * 3480 scritte = ~135 secondi per il cuore, poi partono i 45s del ritratto rosa
+            const intervalloMs = 39;
 
             function drawStep() {
-                if (scale >= maxScale) return;
+                if (scale >= maxScale) {
+                    // Quando il cuore è finito, parte subito il tracciamento rosa della foto
+                    if (imgDisegno.complete && imgDisegno.naturalWidth > 0) {
+                        avviaTracciamentoFoto();
+                    }
+                    return;
+                }
 
                 const fontSize = Math.max(8, Math.round(12 * baseScale));
                 const t = i * (Math.PI * 2) / steps;
