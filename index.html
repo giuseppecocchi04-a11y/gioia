@@ -142,8 +142,8 @@
         let playerReady = false;
         let animazioneAvviata = false;
         const VIDEO_ID = "byxFUKxhT3s";
-        const DURATA_TOTALE_MS = 185 * 1000;
-        const INIZIO_FINALE_MS = 175 * 1000;
+        const DURATA_TOTALE_MS = 185 * 1000; // 3:05 minuti (185s)
+        const INIZIO_FINALE_MS = 175 * 1000; // 10 secondi prima della fine (175s)
 
         const nomiFoto = ["foto.jpg", "Foto.jpg", "foto.jpeg", "foto.png"];
         let idxFoto = 0;
@@ -201,8 +201,9 @@
 
         impostaDimensioniCanvas();
 
+        // Cuore leggermente più largo (17.2 invece di 16)
         function puntoCuore(t, cx, cy, scale) {
-            const x = 16 * Math.pow(Math.sin(t), 3);
+            const x = 17.2 * Math.pow(Math.sin(t), 3);
             const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
             return {
                 x: cx + x * scale,
@@ -210,6 +211,7 @@
             };
         }
 
+        // ATTO 1: Cuore centrale più largo, leggermente più basso e con la foto
         function avviaAnimazione() {
             if (animazioneAvviata) return;
             animazioneAvviata = true;
@@ -219,8 +221,8 @@
             const w = window.innerWidth;
             const h = window.innerHeight;
             const cx = w / 2;
-            const cy = h * 0.43;
-            const heartScale = Math.min(w, h) / 42;
+            const cy = h * 0.51; // Leggermente più basso rispetto a prima
+            const heartScale = Math.min(w, h) / 34;
 
             const totalSteps = 220;
             let step = 0;
@@ -241,3 +243,207 @@
                     pCtx.lineCap = "round";
                     pCtx.shadowColor = "#ffb6c1";
                     pCtx.shadowBlur = 12;
+                    pCtx.stroke();
+                    pCtx.restore();
+
+                    step++;
+                    setTimeout(tracciaCornice, 32);
+                } else {
+                    rivelaFotoDentroCuore(cx, cy, heartScale);
+                }
+            }
+
+            tracciaCornice();
+        }
+
+        function rivelaFotoDentroCuore(cx, cy, heartScale) {
+            if (!fotoPronta || imgFoto.naturalWidth === 0) {
+                avviaPennaCuori(cx, cy, heartScale);
+                return;
+            }
+
+            let alphaFoto = 0;
+            const boxSize = heartScale * 36;
+
+            function fadeStep() {
+                if (alphaFoto >= 1) {
+                    avviaPennaCuori(cx, cy, heartScale);
+                    return;
+                }
+
+                alphaFoto += 0.015;
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                pCtx.clearRect(0, 0, w, h);
+
+                pCtx.save();
+                pCtx.beginPath();
+                for (let k = 0; k <= 200; k++) {
+                    const t = (k / 200) * Math.PI * 2;
+                    const p = puntoCuore(t, cx, cy, heartScale);
+                    if (k === 0) pCtx.moveTo(p.x, p.y);
+                    else pCtx.lineTo(p.x, p.y);
+                }
+                pCtx.closePath();
+                pCtx.clip();
+
+                const imgRatio = imgFoto.naturalWidth / imgFoto.naturalHeight;
+                let drawW, drawH;
+                if (imgRatio > 1) {
+                    drawH = boxSize;
+                    drawW = boxSize * imgRatio;
+                } else {
+                    drawW = boxSize;
+                    drawH = boxSize / imgRatio;
+                }
+
+                pCtx.globalAlpha = Math.min(1, alphaFoto);
+                pCtx.drawImage(
+                    imgFoto,
+                    cx - drawW / 2,
+                    cy - drawH / 2 + (heartScale * 1.5),
+                    drawW,
+                    drawH
+                );
+                pCtx.restore();
+
+                pCtx.save();
+                pCtx.beginPath();
+                for (let k = 0; k <= 200; k++) {
+                    const t = (k / 200) * Math.PI * 2;
+                    const p = puntoCuore(t, cx, cy, heartScale);
+                    if (k === 0) pCtx.moveTo(p.x, p.y);
+                    else pCtx.lineTo(p.x, p.y);
+                }
+                pCtx.closePath();
+                pCtx.strokeStyle = "#ffb6c1";
+                pCtx.lineWidth = 2.2;
+                pCtx.shadowColor = "#ffb6c1";
+                pCtx.shadowBlur = 14;
+                pCtx.stroke();
+                pCtx.restore();
+
+                requestAnimationFrame(fadeStep);
+            }
+
+            fadeStep();
+        }
+
+        // ATTO 2: Scritte più lente e fittissime che si fondono in una scia rosa continua
+        function avviaPennaCuori(cx, cy, baseHeartScale) {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            const maxScale = Math.max(w, h) / 13;
+
+            const fontSize = Math.max(9, Math.min(12, Math.round(baseHeartScale * 0.48)));
+            // Giri molto ravvicinati tra loro per creare la scia rosa continua
+            const passoAnello = baseHeartScale * 0.055;
+
+            const anelli = [];
+            for (let s = baseHeartScale * 1.06; s <= maxScale; s += passoAnello) {
+                const perimetro = s * 96;
+                // Scritte fittissime una dietro l'altra (si leggono sulla punta mentre escono, poi si fondono nella scia)
+                const spazioScritta = fontSize * 1.15;
+                const numScritte = Math.max(60, Math.floor(perimetro / spazioScritta));
+                anelli.push({ scale: s, numScritte: numScritte });
+            }
+
+            // Velocità più lenta e ipnotica (circa 26 scritte al secondo, così si legge bene ogni scritta mentre esce)
+            const msPerScritta = 38;
+
+            let idxAnello = 0;
+            let idxPunto = 0;
+            let ultimoTempo = performance.now();
+
+            function disegnaConPenna(ora) {
+                if (idxAnello >= anelli.length) return;
+
+                const trascorso = ora - ultimoTempo;
+                const passiDaFare = Math.floor(trascorso / msPerScritta);
+
+                if (passiDaFare > 0) {
+                    ultimoTempo = ora - (trascorso % msPerScritta);
+
+                    for (let p = 0; p < passiDaFare; p++) {
+                        if (idxAnello >= anelli.length) break;
+
+                        const anello = anelli[idxAnello];
+                        const t = (idxPunto / anello.numScritte) * Math.PI * 2;
+                        const pos = puntoCuore(t, cx, cy, anello.scale);
+
+                        // Tangente adattata al cuore più largo (51.6 = 17.2 * 3)
+                        const dx = 51.6 * Math.pow(Math.sin(t), 2) * Math.cos(t);
+                        const dy = -(-13 * Math.sin(t) + 10 * Math.sin(2 * t) + 6 * Math.sin(3 * t) + 4 * Math.sin(4 * t));
+                        let angle = Math.atan2(dy, dx);
+                        if (angle > Math.PI / 2) angle -= Math.PI;
+                        if (angle < -Math.PI / 2) angle += Math.PI;
+
+                        // Opacità morbida così le scritte sovrapposte creano una scia rosa luminosa e vellutata
+                        tCtx.save();
+                        tCtx.translate(pos.x, pos.y);
+                        tCtx.rotate(angle);
+                        tCtx.fillStyle = "rgba(255, 182, 193, 0.24)";
+                        tCtx.font = `italic 300 ${fontSize}px 'Georgia', serif`;
+                        tCtx.textAlign = "center";
+                        tCtx.textBaseline = "middle";
+                        tCtx.fillText("I love Gioia ♡", 0, 0);
+                        tCtx.restore();
+
+                        idxPunto++;
+                        if (idxPunto >= anello.numScritte) {
+                            idxPunto = 0;
+                            idxAnello++;
+                        }
+                    }
+                }
+
+                if (idxAnello < anelli.length) {
+                    requestAnimationFrame(disegnaConPenna);
+                }
+            }
+
+            requestAnimationFrame(disegnaConPenna);
+        }
+
+        // AVVIO ISTANTANEO AL CLIC
+        startBtn.addEventListener('click', () => {
+            if (playerReady && player) {
+                player.setVolume(100);
+                player.playVideo();
+            }
+
+            const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+            if (!isMobile) {
+                const elem = document.documentElement;
+                if (elem.requestFullscreen) {
+                    elem.requestFullscreen().catch(() => {});
+                } else if (elem.webkitRequestFullscreen) {
+                    elem.webkitRequestFullscreen();
+                }
+            }
+
+            overlay.style.opacity = '0';
+            setTimeout(() => {
+                overlay.style.display = 'none';
+            }, 400);
+            avviaAnimazione();
+
+            setTimeout(() => {
+                textCanvas.classList.add('sfocato-finale');
+                photoCanvas.classList.add('sfocato-finale');
+                finalCaption.style.opacity = '1';
+            }, INIZIO_FINALE_MS);
+
+            setTimeout(() => {
+                if (playerReady && player) {
+                    player.stopVideo();
+                }
+                if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(() => {});
+                }
+                endScreen.style.display = 'flex';
+            }, DURATA_TOTALE_MS);
+        });
+    </script>
+</body>
+</html>
