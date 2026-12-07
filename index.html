@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Per Gioia ♡</title>
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
     <style>
         * {
             margin: 0;
@@ -84,17 +85,17 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            width: 90%;
+            width: 92%;
             text-align: center;
             color: #ffb6c1;
-            font-size: clamp(30px, 6.5vw, 54px);
-            font-style: italic;
+            font-family: 'Great Vibes', 'Georgia', cursive;
+            font-size: clamp(42px, 9vw, 84px);
+            font-weight: normal;
             letter-spacing: 2px;
-            text-shadow: 0 0 25px rgba(0, 0, 0, 0.95), 0 0 22px rgba(255, 182, 193, 0.75);
-            opacity: 0;
-            transition: opacity 2.5s ease;
+            text-shadow: 0 0 25px rgba(0, 0, 0, 0.95), 0 0 22px rgba(255, 182, 193, 0.8);
             z-index: 5;
             pointer-events: none;
+            white-space: nowrap;
         }
 
         #player-container {
@@ -221,8 +222,8 @@
             const w = window.innerWidth;
             const h = window.innerHeight;
             const cx = w / 2;
-            const cy = h * 0.48; // Leggermente più basso rispetto a prima
-            const heartScale = Math.min(w, h) / 36;
+            const cy = h * 0.43; // Leggermente più basso rispetto a prima
+            const heartScale = Math.min(w, h) / 42;
 
             const totalSteps = 220;
             let step = 0;
@@ -263,7 +264,7 @@
             }
 
             let alphaFoto = 0;
-            const boxSize = heartScale * 36;
+            const boxSize = heartScale * 34;
 
             function fadeStep() {
                 if (alphaFoto >= 1) {
@@ -334,23 +335,40 @@
             const w = window.innerWidth;
             const h = window.innerHeight;
             const maxScale = Math.max(w, h) / 13;
+            const fontSize = Math.max(10, Math.min(13, Math.round(baseHeartScale * 0.50)));
 
-            const fontSize = Math.max(9, Math.min(12, Math.round(baseHeartScale * 0.48)));
-            // Giri molto ravvicinati tra loro per creare la scia rosa continua
-            const passoAnello = baseHeartScale * 0.055;
-
+            // Costruisce gli anelli partendo largo e leggibile e infittendosi gradualmente verso l'esterno
             const anelli = [];
-            for (let s = baseHeartScale * 1.06; s <= maxScale; s += passoAnello) {
+            let s = baseHeartScale * 1.15;
+            let passo = 0;
+
+            while (s <= maxScale) {
+                // Indice progressivo da 0 (primi giri leggeri) a 1 (giri esterni fitti)
+                const progresso = Math.min(1, passo / 14);
+                const curva = progresso * progresso; // Infittimento dolce e progressivo
+
+                // All'inizio le scritte sono distanziate (moltiplicatore 5.8), poi si avvicinano fino a fondersi (1.15)
+                const multSpazio = 5.8 - (4.65 * curva);
                 const perimetro = s * 96;
-                // Scritte fittissime una dietro l'altra (si leggono sulla punta mentre escono, poi si fondono nella scia)
-                const spazioScritta = fontSize * 1.15;
-                const numScritte = Math.max(60, Math.floor(perimetro / spazioScritta));
-                anelli.push({ scale: s, numScritte: numScritte });
+                const numScritte = Math.max(18, Math.floor(perimetro / (fontSize * multSpazio)));
+
+                // Anche l'opacità parte ben nitida (0.9) per far leggere le prime scritte e si ammorbidisce (0.55) quando si fondono
+                const alpha = 0.90 - (0.35 * curva);
+
+                anelli.push({
+                    scale: s,
+                    numScritte: numScritte,
+                    alpha: alpha
+                });
+
+                // La distanza tra un cuore e il successivo parte più ariosa (0.14) e si stringe fino a 0.06
+                const incrementoScala = baseHeartScale * (0.14 - (0.08 * curva));
+                s += incrementoScala;
+                passo++;
             }
 
-            // Velocità più lenta e ipnotica (circa 26 scritte al secondo, così si legge bene ogni scritta mentre esce)
-            const msPerScritta = 38;
-
+            // Flusso continuo e fluido dall'inizio alla fine senza interruzioni
+            const msPerScritta = 35;
             let idxAnello = 0;
             let idxPunto = 0;
             let ultimoTempo = performance.now();
@@ -371,18 +389,16 @@
                         const t = (idxPunto / anello.numScritte) * Math.PI * 2;
                         const pos = puntoCuore(t, cx, cy, anello.scale);
 
-                        // Tangente adattata al cuore più largo (51.6 = 17.2 * 3)
                         const dx = 48 * Math.pow(Math.sin(t), 2) * Math.cos(t);
                         const dy = -(-13 * Math.sin(t) + 10 * Math.sin(2 * t) + 6 * Math.sin(3 * t) + 4 * Math.sin(4 * t));
                         let angle = Math.atan2(dy, dx);
                         if (angle > Math.PI / 2) angle -= Math.PI;
                         if (angle < -Math.PI / 2) angle += Math.PI;
 
-                        // Opacità morbida così le scritte sovrapposte creano una scia rosa luminosa e vellutata
                         tCtx.save();
                         tCtx.translate(pos.x, pos.y);
                         tCtx.rotate(angle);
-                        tCtx.fillStyle = "rgba(255, 182, 193, 0.72)";
+                        tCtx.fillStyle = `rgba(255, 182, 193, ${anello.alpha.toFixed(2)})`;
                         tCtx.font = `italic ${fontSize}px 'Georgia', serif`;
                         tCtx.textAlign = "center";
                         tCtx.textBaseline = "middle";
@@ -431,7 +447,34 @@
             setTimeout(() => {
                 textCanvas.classList.add('sfocato-finale');
                 photoCanvas.classList.add('sfocato-finale');
-                finalCaption.style.opacity = '1';
+
+                const testoFinale = "I love you, Gioia ♡";
+                finalCaption.textContent = "";
+                let indiceLettera = 0;
+
+                function scriviAMano() {
+                    if (indiceLettera < testoFinale.length) {
+                        const span = document.createElement('span');
+                        span.textContent = testoFinale[indiceLettera];
+                        span.style.opacity = '0';
+                        span.style.display = 'inline-block';
+                        span.style.minWidth = testoFinale[indiceLettera] === ' ' ? '0.28em' : 'auto';
+                        span.style.transform = 'translateY(6px) scale(0.95)';
+                        span.style.transition = 'opacity 0.35s ease, transform 0.35s ease';
+                        finalCaption.appendChild(span);
+
+                        requestAnimationFrame(() => {
+                            span.style.opacity = '1';
+                            span.style.transform = 'translateY(0) scale(1)';
+                        });
+
+                        indiceLettera++;
+                        const ritardo = testoFinale[indiceLettera - 1] === ',' ? 360 : 185;
+                        setTimeout(scriviAMano, ritardo);
+                    }
+                }
+
+                setTimeout(scriviAMano, 1000);
             }, INIZIO_FINALE_MS);
 
             setTimeout(() => {
